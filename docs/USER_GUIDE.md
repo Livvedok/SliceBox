@@ -60,6 +60,16 @@ In **Assembly builder**, set detection sensitivity before detection. Lower value
 
 Save `.slicebox` to retain model geometry, transforms, painted regions and assembly-plan data. Legacy `.printbox` projects can be opened too. Unapplied plane stacks are not saved; apply a reviewed plan before closing. Exported STL geometry goes into your printer's normal slicer for supports, layers, resin/exposure settings and the final job file.
 
+## Cut only the areas you choose
+
+Shape cut shows the active cutter's actual intersection surfaces in teal. Draw a cut shows these surfaces once an open path has at least two anchors, updating as you add or drag anchors. The path does not have to be closed.
+
+Choose **Cut areas → Choose areas**. Click numbered surfaces in the viewport or their **Area** buttons to toggle one or several. Yellow surfaces will be cut; gray surfaces remain connected. Selection is per cutter in a shape plan. **All areas** restores a full cut; **Clear area selection** deselects all areas. Preview requires at least one selected area. If moving a cutter changes or merges its areas, select them again before cutting.
+
+Select a different cutter from the plan to adjust its own areas. Pins are fitted after the complete plan has been partitioned and unselected connections have been restored. A cut that still reconnects elsewhere cannot detach a piece; select the other required interfaces or adjust the cut.
+
+**Clear all** in Cut sequence removes every plane, including the first one; **Add a plane** starts a new plan. **Clear all** in Shape cut removes all cutting objects and their pins; Undo restores that shape plan. **Delete cutting path** clears a free-cut path. These actions keep the original model geometry.
+
 ## Русский
 
 ### Графические инструменты и управление в сцене

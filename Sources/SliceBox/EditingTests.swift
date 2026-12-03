@@ -399,6 +399,7 @@ enum EditingTests {
     try AssemblySensitivityTests.geometry {tool,options,models in try run(tool,options,models)}
     try AssemblyBoxTests.geometry {tool,options,models in try run(tool,options,models)}
     try Editor070Tests.geometry { model,steps in try run(.cut,steps[0].options,[model],steps:steps) }
+    try CutSurfaceTests.geometry{tool,options,models in try run(tool,options,models)}
     try ShapeCutTests.geometry {model in try run(.shapeCut,EditOptions(),[model])}
     let open = Mesh(triangles: Array(cube.triangles.dropFirst()))
     var inconsistent = cube

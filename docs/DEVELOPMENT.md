@@ -99,6 +99,7 @@ Avoid concurrently running two suites into the same output directory. Actual Int
 | Local contours and protected areas | `LocalPlaneCutTests.swift` |
 | Plane stacks, camera and atomic undo | `Editor070Tests.swift` |
 | Beginner interface / guide illustrations | `BeginnerUXTests.swift`, `EditingUXReview.swift` |
+| Scoped shape/free areas and clear-all plans | `CutSurfaceTests.swift`, `EditingUXReview.swift` |
 | Shaped cuts, resize and pan | `ShapeCutTests.swift`, `EditingUXReview.swift` |
 | Multi-plane pin placement | `MultiPlaneKeyTests.swift` |
 | Retained bindings / apply state | `EditingTests.swift`, `EditingFixTests.swift` |
@@ -146,3 +147,9 @@ The release script verifies the staged signature. Inspect the archive's app/exec
 ## Русская памятка
 
 Сборка: `bash scripts/build.sh`, запуск: `open dist/SliceBox.app`, полный набор проверок: `bash scripts/test.sh`, упаковка: `bash scripts/release.sh`. Нужны macOS 14+, актуальные инструменты Apple и Python 3; интернет — для первой загрузки зависимостей. Проверки UI запускайте в активном сеансе macOS. Результаты тестов разных архитектур сохраняйте в разных рабочих каталогах. Не публикуйте личные модели, скачанные зависимости и веса. Готовое приложение работает автономно и подписано ad-hoc; нотариализация Apple не выполняется.
+
+For focused scoped shape/free-cut coverage:
+
+```sh
+dist/SliceBox.app/Contents/MacOS/SliceBox --cut-surface-test
+```

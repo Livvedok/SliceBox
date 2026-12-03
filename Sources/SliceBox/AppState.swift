@@ -54,7 +54,7 @@ enum CameraPreset: String, CaseIterable {
 }
 
 @MainActor final class AppState: ObservableObject {
-  @Published var assemblySelectedPart:UUID? {didSet{sceneRevision+=1;updateAssemblySection()}}
+  @Published var assemblySelectedPart:UUID? {didSet{sceneRevision+=1;updateAssemblySection();updateCutSurface()}}
   @Published var assemblyBrushErase=false
   @Published var assemblyDetectionOptions=AssemblyDetectionOptions()
   @Published var assemblyShowDetectionBoxes=false {didSet{editingGuideRevision+=1}}
@@ -68,6 +68,13 @@ enum CameraPreset: String, CaseIterable {
   var repairAnalysisFlag=CancellationFlag()
   @Published var repairAnalysis:RepairAnalysis? {didSet{editingGuideRevision+=1}}
   @Published var repairAnalysisPreparing=false
+  @Published var cutSurfacePreview:CutSurfacePreview? {didSet{editingGuideRevision+=1}}
+  @Published var cutSurfacePreparing=false
+  @Published var cutSurfaceError:String?
+  var cutSurfaceGeometryKey:CutSurfaceGeometryKey?
+  var cutSurfaceSourceSignature:CutSourceSignature?
+  var cutSurfaceTask:Task<Void,Never>?
+  var cutSurfaceFlag=CancellationFlag(),cutSurfaceRequest=UUID()
   let cutContourWorker = CutContourWorker()
   var cutContourSource: CutContourSource?
   var cutContourPending: CutSourceSignature?
@@ -111,9 +118,10 @@ enum CameraPreset: String, CaseIterable {
   @Published var sceneRevision = 0
   @Published var hasChanges = false
   @Published var extraSelection = Set<UUID>()
-  var editingContextID = UUID()
+  var editingContextID = UUID() {didSet{updateCutSurface()}}
   @Published var editingTool = ModelEditTool.cut { didSet { if editingTool != oldValue { editingContextID = UUID(); updateCutContour() } } }
   var singleCutPlaneID=UUID()
+  @Published var cutPlanCleared=false {didSet{editingPreview=nil;editingGuideRevision+=1;editOptionsRevision+=1}}
   @Published var cutPlanes=[CutPlaneStep]() { didSet { editingPreview=nil;editOptionsRevision+=1;editingGuideRevision+=1 } }
   @Published var activeCutPlane=0
   var editOptionsRevision = 0
@@ -124,6 +132,7 @@ enum CameraPreset: String, CaseIterable {
       editingPreviewBounds = editingPreview?.meshes.map(\.bounds) ?? []; previewLayoutMemo = nil
       previewManualOffsets = [:]; previewManualGaps = [:]
       editingPreviewID = UUID(); selectedPreviewPart = nil; editingPreviewMode = .result; sceneRevision += 1
+      updateCutSurface()
     }
   } }
   var paintStrokeActive = false

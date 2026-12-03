@@ -94,3 +94,11 @@ Native operations and `MeshAudit.checked` enforce topology invariants, including
 ## Historical material
 
 The local workspace may contain `archive/`, old benchmark outputs, downloaded tools, model weights, and older research reports. They are not runtime dependencies or the current product specification. The initial public source publication includes the active app and curated editing documentation. Do not revive retired printer or LLM code based only on historical files.
+
+## Scoped shaped and free-cut surfaces
+
+`CutSurfaceAreas` extracts connected, edge-adjacent mating patches from the source/cutter intersection. Only genuine interfaces with source material on both sides are shown. References contain model-local seeds, area/radius and patch count; stale/disappeared/merged matches are rejected.
+
+`partitionPlanes` handles scoped Boolean volumes by reconnecting unselected interfaces after all cutters have partitioned the model. Do not remove triangles or discard unselected pieces to imitate local scope. `CutSurfaceState` performs debounced background analysis with cancellation, source/context guards and a geometry-only cache key so toggling selection preserves highlight identity. `CutSurfaceViewport` displays numbered surfaces/outlines and routes clicks through the current preview identity. Free-cut highlights use the same field mask as the actual cut after two committed anchors; no separate approximate mask defines scope.
+
+Scoped free cuts reuse final-pair shape joinery, including manual pin settings, flip and scoped pin refresh. AssemblyPart's optional `surfaceAreas` field preserves decoding of previous plans. `cutPlanCleared` distinguishes a genuinely empty plane session from the implicit initial plane; it is session state, not project geometry.

@@ -12,7 +12,7 @@ Here, “slicing” means cutting a model into printable parts. SliceBox does no
 
 ## Download the app
 
-[**Download SliceBox 0.11.0 for macOS**](https://github.com/Livvedok/SliceBox/releases/download/v0.11.0/SliceBox-0.11.0-macOS-universal.zip) · [Release notes and SHA-256 checksum](https://github.com/Livvedok/SliceBox/releases/latest)
+[**Download SliceBox 0.12.0 for macOS**](https://github.com/Livvedok/SliceBox/releases/download/v0.12.0/SliceBox-0.12.0-macOS-universal.zip) · [Release notes and SHA-256 checksum](https://github.com/Livvedok/SliceBox/releases/latest)
 
 Unzip the archive, move `SliceBox.app` to Applications, and open it. One download supports Apple Silicon and Intel on macOS 14+. No compilation or extra runtime setup is needed. This build is ad-hoc signed, not Apple-notarized; macOS may require explicit approval in Privacy & Security before its first launch.
 
@@ -34,6 +34,8 @@ open dist/SliceBox.app
 The build script prepares pinned Manifold/Clipper2 dependencies and compiles both architectures. It produces an ad-hoc signed `dist/SliceBox.app`. Build outputs and downloaded dependencies stay out of version control. See [development instructions](docs/DEVELOPMENT.md) for details and troubleshooting.
 
 ## Learn the interface
+
+Shape and free cuts highlight their actual cut surfaces. Use **Choose areas** to cut one or several numbered areas and keep other connections intact. Shape/plane plans have **Clear all** controls.
 
 Follow **Add model → Cut & edit → Export**. Choose **Change tool** to open graphical tool cards; hover a card or the current tool title for an animated before/after example. The **?** button opens the explanation on click. Reduced-motion accessibility settings use a still illustration.
 

@@ -13,7 +13,7 @@ extension AppState {
     body(&plan);plan.revision+=1
     if editingTool == .shapeCut {for j in plan.parts.indices {plan.parts[j].keysStale=true}}
     project.models[i].assemblyPlan=plan;editOptionsRevision+=1;changed()
-    editingGuideRevision+=1;updateAssemblySection()
+    editingGuideRevision+=1;updateAssemblySection();updateCutSurface()
   }
   func setAssemblyPart(_ id:UUID,modelID:UUID,context:UUID,_ body:(inout AssemblyPart)->Void) {
     mutateAssembly(modelID:modelID,partID:id,context:context){plan in

@@ -2,6 +2,14 @@
 
 Selected changes in the current model-editor line. This is not a complete history of the earlier printing prototype.
 
+## 0.12.0
+
+- Added live numbered cut surfaces for active solid cutters and open free-cut paths with two or more anchors.
+- Added one/multiple-area selection for shaped and free cuts, reconnecting protected interfaces before final-pair pin fitting.
+- Preserved scoped free-cut pin refresh, flipped pins, manual settings and model-local shape scope persistence.
+- Added Clear all for genuinely empty plane plans and undoable removal of all cutting shapes.
+- Added scope/material/topology and stale-reference regressions.
+
 ## 0.11.0
 
 - Added graphical tool cards and animated, operation-specific before/after hover explanations, including a reduced-motion alternative.

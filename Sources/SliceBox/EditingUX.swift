@@ -120,6 +120,13 @@ extension AppState {
       if editingTool == .shapeCut,plan.parts.contains(where:{$0.enabled && [.paint,.shell].contains($0.kind)}) {return "Painted regions and existing shells use Assembly builder. Disable them to use Shape cut."}
       if plan.parts.filter(\.enabled).count>12 {return "Enable up to 12 assembly cuts."}
     }
+    if editingTool == .cut,cutPlanCleared{return "Add a cutting plane to start a new cut plan."}
+    if [.shapeCut,.freeCut].contains(editingTool),let refs=surfaceAreaReferences {
+      if refs.isEmpty{return "Select one or more highlighted cut areas."}
+      if cutSurfacePreparing{return "Updating the cut areas…"}
+      if let error=cutSurfaceError{return error}
+      if let surface=cutSurfacePreview?.surface,(try? surface.selected(refs))==nil{return "A selected area changed. Select its highlight again."}
+    }
     if let readiness=cutPlanReadiness { return readiness }
     if editingTool == .repair {
       if !(0...2).contains(editOptions.repairWeld) {return "Seam tolerance must be 0–2 mm."}

@@ -14,6 +14,7 @@ extension AppState {
     if !cutPlanes.isEmpty {cutPlanes=cutPlanes.map{var p=$0;p.options.keepOriginal=keep;return p}}
   }
   var cutPlanSnapshots: [CutPlaneStep] {
+    if cutPlanCleared{return []}
     guard !cutPlanes.isEmpty else { return [CutPlaneStep(id:singleCutPlaneID,options:editOptions)] }
     var result=cutPlanes
     if result.indices.contains(activeCutPlane) { result[activeCutPlane].options=editOptions }
@@ -27,6 +28,7 @@ extension AppState {
     return nil
   }
   func addCutPlane() {
+    if cutPlanCleared,!busy,editingTool == .cut,model != nil {chooseEditingTool(.cut);return}
     guard !busy,editingTool == .cut,currentCutPlaneReadiness==nil,let model,cutPlanes.count<12 else { return }
     var steps=cutPlanSnapshots
     let (point,normal)=ModelEditing.plane(for:model,options:editOptions)
@@ -90,7 +92,8 @@ struct CutPlanControls: View {
       HStack {
         Text("CUT SEQUENCE").font(.system(size:10,weight:.semibold)).foregroundStyle(Palette.muted)
         Spacer()
-        Text("\(max(1,state.cutPlanes.count)) / 12 planes").font(.system(size:10)).foregroundStyle(Palette.muted)
+        if !state.cutPlanCleared {Button("Clear all",action:state.clearCutPlanes).buttonStyle(.plain).font(.system(size:10)).foregroundStyle(.orange)}
+        Text("\(state.cutPlanCleared ? 0:max(1,state.cutPlanes.count)) / 12 planes").font(.system(size:10)).foregroundStyle(Palette.muted)
       }
       ForEach(Array(state.cutPlanSnapshots.enumerated()),id:\.element.id) { index,step in
         HStack {
@@ -106,8 +109,8 @@ struct CutPlanControls: View {
           if state.cutPlanes.count>1 {Button {state.removeCutPlane(index)} label:{Image(systemName:"minus.circle")}.buttonStyle(.plain).help("Remove plane \(index+1)")}
         }
       }
-      Button(action:state.addCutPlane) {Label("Add another plane",systemImage:"plus.circle").frame(maxWidth:.infinity)}.buttonStyle(QuietButton())
-        .disabled(state.currentCutPlaneReadiness != nil || state.cutPlanes.count>=12)
+      Button(action:state.addCutPlane) {Label(state.cutPlanCleared ? "Add a plane":"Add another plane",systemImage:"plus.circle").frame(maxWidth:.infinity)}.buttonStyle(QuietButton())
+        .disabled(state.model==nil || (!state.cutPlanCleared && state.currentCutPlaneReadiness != nil) || state.cutPlanes.count>=12)
       Text("Set this plane and its area, then add another. Preview runs every plane on the primary model; Apply is one undoable edit.").font(.system(size:10)).foregroundStyle(Palette.muted)
     }
   }

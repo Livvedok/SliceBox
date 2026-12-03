@@ -31,7 +31,7 @@ extension AppState {
     sceneRevision==scene && editOptionsRevision==options && editingContextID==context && selectedIDs==selection
   }
   func updateCutContour() {
-    updateRepairAnalysis()
+    updateRepairAnalysis();updateCutSurface()
     guard workflow == .edit,editingTool == .cut,let model,editOptions.finite else {
       cutContourTask?.cancel();cutContourFlag.cancel();cutContourPending=nil
       cutContourPreparing=false;cutSection=nil;return

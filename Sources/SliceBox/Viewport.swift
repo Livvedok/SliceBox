@@ -269,6 +269,7 @@ struct ModelViewport: NSViewRepresentable {
       return
     }
     previewGeometryID = nil; previewGeometries = []
+    rebuildCutSurfaceAreas(root)
     if [.assembly,.shapeCut].contains(s.editingTool) {rebuildAssemblyGuides(root,s);return}
     if s.editingTool == .repair,let analysis=s.repairAnalysis,s.repairAnalysisSignature?.matches(model)==true {
       for (segments,color) in [(analysis.open,NSColor.systemOrange),(analysis.junctions,NSColor.systemPurple),(analysis.winding,NSColor.systemRed)] where !segments.isEmpty {
@@ -289,7 +290,7 @@ struct ModelViewport: NSViewRepresentable {
       let text=SCNText(string:title,extrusionDepth:0.05);text.font=NSFont.systemFont(ofSize:1.8,weight:.bold);text.materials=[material(color,emission:true)]
       let label=SCNNode(geometry:text);label.position=SCNVector3(p.x+1,p.y,p.z+1);label.constraints=[SCNBillboardConstraint()];label.renderingOrder=90;text.materials.forEach{$0.readsFromDepthBuffer=false;$0.writesToDepthBuffer=false};root.addChildNode(label)
     }
-    if s.editingTool == .cut {
+    if s.editingTool == .cut,!s.cutPlanCleared {
       let (p,n)=ModelEditing.plane(for:model,options:o),(u,v,_)=ModelEditing.basis(n),d=o.planeSize/2
       rebuildCutContours(root)
       let points=[p-u*d-v*d,p+u*d-v*d,p+u*d+v*d,p-u*d+v*d]
@@ -373,6 +374,7 @@ struct ModelViewport: NSViewRepresentable {
     if beginCutterResize(event) {return}
     if beginAssemblyGizmoDrag(event) {return}
     if beginPlaneGizmoDrag(event) { return }
+    if selectCutSurfaceArea(event) {return}
     if selectCutter(event) {return}
     if beginGizmoDrag(event) { NSCursor.closedHand.set(); return }
     painted = []

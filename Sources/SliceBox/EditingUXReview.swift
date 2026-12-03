@@ -232,6 +232,30 @@ import SwiftUI
     try MeshAudit.checked(state.model!.world)
     state.undo();try EngineTests.check(state.model?.transform==resizeModel.transform,"One Undo restores the native model resize")
     try BeginnerUXTests.run()
+    var scoped=EditorModel(name:"Choose cut areas.stl",mesh:try LocalPlaneCutTests.figure());scoped.transform.position = .zero
+    let scopedCutter=ShapeCutTests.part(.box,center:V3(0,0,-10),size:V3(80,80,44),pins:false)
+    scoped.assemblyPlan=AssemblyPlan(sourceFaces:scoped.mesh.triangles.count,sourceHash:AssemblyPlan.fingerprint(scoped.mesh),parts:[scopedCutter])
+    state.project.models=[scoped];state.selected=scoped.id;state.chooseEditingTool(.shapeCut);state.assemblySelectedPart=scopedCutter.id;state.cutterHandleMode = .move
+    func waitSurface()throws {
+      let start=Date();while state.cutSurfacePreparing && Date().timeIntervalSince(start)<20{settle()}
+      guard state.cutSurfacePreview?.surface.areas.count==3 else{throw SliceBoxError.message("Missing live surface areas: \(state.cutSurfaceError ?? "no result")")}
+    }
+    try waitSurface();view.focusSelection();try save("40-shape-live-cut-areas")
+    state.setSurfaceAreaReferences([]);settle();try waitSurface()
+    let surfacePreview=state.cutSurfacePreview!,rightArea=surfacePreview.surface.areas.max{$0.seed.x<$1.seed.x}!
+    // Exercise actual SceneKit picking on a numbered interface, then a second area.
+    view.refreshEditingGuides()
+    let cutScreen=view.projectPoint(view.worldPoint(scoped.transform.apply(rightArea.seed))),cutPointer=view.convert(NSPoint(x:CGFloat(cutScreen.x),y:CGFloat(cutScreen.y)),to:nil)
+    try EngineTests.check(view.selectCutSurfaceArea(mouse(.leftMouseDown,cutPointer)),"Native viewport picks an actual cut surface")
+    try EngineTests.check(state.surfaceAreaReferences?.count==1 && state.cutSurfacePreview?.id==surfacePreview.id,"Picking an area preserves cached live highlight identity")
+    let leftArea=surfacePreview.surface.areas.min{$0.seed.x<$1.seed.x}!
+    state.toggleSurfaceArea(leftArea.index,previewID:surfacePreview.id);try save("41-shape-two-selected-areas")
+    state.chooseEditingTool(.freeCut);state.editOptions.point=V3(0,0,12);state.editOptions.normal=V3(0,1,0);state.editOptions.path=[V3(-20,0,12),V3(20,0,12)]
+    try waitSurface();try save("42-open-free-path-live-areas")
+    let free=state.cutSurfacePreview!,freeRight=free.surface.areas.max{$0.seed.x<$1.seed.x}!
+    state.setSurfaceAreaReferences([freeRight.reference(count:3)]);try save("43-free-cut-selected-area")
+    state.chooseEditingTool(.cut);state.cutPlanes=[CutPlaneStep(options:state.editOptions),CutPlaneStep(options:state.editOptions)];state.clearCutPlanes();try save("44-empty-plane-plan")
+    try CutSurfaceTests.stateChecks()
     window.orderOut(nil)
     // Render both endpoints of every operation's animation, not only its title.
     let allGuides=ModelEditTool.allCases.map(OperationGuide.tool)
@@ -248,6 +272,6 @@ import SwiftUI
       let name="\(36+batch*2+Int(phase))-operation-guides-\(batch+1)-\(phase==0 ? "before":"after")"
       try png.write(to:directory.appendingPathComponent(name+".png"));print("Rendered \(name)");guideWindow.orderOut(nil)
     }}
-    print("PASS: thirty-nine native review states, all operation animation endpoints, contextual controls and cutter/model resize interactions verified")
+    print("PASS: forty-four native review states, live surface picking and multi-area highlights, all operation animation endpoints, contextual controls and cutter/model resize interactions verified")
   }
 }

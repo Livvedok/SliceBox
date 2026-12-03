@@ -48,7 +48,7 @@ extension ModelSceneView {
     return result.count>=3 ? result : points
   }
   func rebuildCutContours(_ root: SCNNode) {
-    guard let s=state,s.workflow == .edit,s.editingTool == .cut,s.editingPreview == nil,let model=s.model,let section=s.cutSection else { return }
+    guard let s=state,s.workflow == .edit,s.editingTool == .cut,!s.cutPlanCleared,s.editingPreview == nil,let model=s.model,let section=s.cutSection else { return }
     if section.ambiguous {
       let line=lineNode(section.segments.flatMap { [$0.0,$0.1] },color:.systemOrange)
       line.name="cut-contour-ambiguous";line.renderingOrder=96;line.geometry?.materials.forEach { $0.readsFromDepthBuffer=false }

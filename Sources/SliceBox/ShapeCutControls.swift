@@ -61,7 +61,7 @@ struct ShapeCutControls:View {
       Text("Add a shape, then position it over the part you want to separate.")
         .font(.system(size:10)).foregroundStyle(Palette.muted)
       if let plan=state.model?.assemblyPlan {
-        HStack{Text("CUT PLAN");Spacer();Text("\(plan.parts.count) / 12")}.font(.system(size:10,weight:.semibold)).foregroundStyle(Palette.muted)
+        HStack{Text("CUT PLAN");Spacer();Button("Clear all",action:state.clearShapeCutters).buttonStyle(.plain).foregroundStyle(.orange).disabled(plan.parts.isEmpty);Text("\(plan.parts.count) / 12")}.font(.system(size:10,weight:.semibold)).foregroundStyle(Palette.muted)
         ScrollView {VStack(spacing:6){ForEach(plan.parts){p in
           HStack(spacing:8){
             Toggle("Enable \(p.name)",isOn:Binding(get:{state.model?.assemblyPlan?.parts.first{$0.id==p.id}?.enabled ?? p.enabled},set:{v in if let model=state.model {state.setAssemblyPart(p.id,modelID:model.id,context:state.editingContextID){$0.enabled=v}}})).labelsHidden()
@@ -70,6 +70,7 @@ struct ShapeCutControls:View {
           }.font(.system(size:11)).padding(9).background(state.assemblySelectedPart==p.id ? Palette.mint.opacity(0.12):Palette.field).clipShape(RoundedRectangle(cornerRadius:6))
         }}}.frame(height:min(138,CGFloat(plan.parts.count)*47))
       }
+      if let part=state.assemblyPart,[.box,.ellipsoid,.cylinder].contains(part.kind) {CutSurfaceAreaControls()}
       if state.assemblyPart != nil {AssemblyControls(selectedOnly:true)}
     }.onAppear{if state.assemblyPart==nil {state.assemblySelectedPart=state.model?.assemblyPlan?.parts.first?.id}}
   }

@@ -6,7 +6,7 @@ enum ViewportObjectTarget:Equatable {case model,plane,cutter(UUID)}
 extension AppState {
   var viewportObjectTarget:ViewportObjectTarget {
     if showTransformGizmo {return .model}
-    if editingTool == .cut {return .plane}
+    if editingTool == .cut,!cutPlanCleared {return .plane}
     if [.assembly,.shapeCut].contains(editingTool),let part=assemblyPart {return .cutter(part.id)}
     return .model
   }
@@ -66,7 +66,7 @@ struct ViewportObjectToolbar:View {
         Circle().fill(Palette.mint).frame(width:6,height:6)
         Menu {
           Button("Model · \(state.model?.name ?? "None")"){state.selectViewportObject(.model)}
-          if state.editingTool == .cut {Button("Cut plane"){state.selectViewportObject(.plane)}}
+          if state.editingTool == .cut,!state.cutPlanCleared {Button("Cut plane"){state.selectViewportObject(.plane)}}
           if [.assembly,.shapeCut].contains(state.editingTool),let plan=state.model?.assemblyPlan {
             ForEach(plan.parts){p in Button("Cutter · \(p.name)"){state.selectViewportObject(.cutter(p.id))}}
           }

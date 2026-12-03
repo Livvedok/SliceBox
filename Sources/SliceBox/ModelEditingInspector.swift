@@ -216,7 +216,10 @@ struct ModelEditingInspector: View {
       ).font(.system(size: 11)).foregroundStyle(Palette.muted)
     }
   }
-  var cut: some View {
+  @ViewBuilder var cut:some View {
+    if state.editingTool == .cut,state.cutPlanCleared {CutPlanControls()}else{cutSettings}
+  }
+  var cutSettings: some View {
     VStack(alignment: .leading, spacing: 12) {
       if state.editingTool == .cut { CutPlanControls() }
       if state.editingTool == .cut {
@@ -315,6 +318,7 @@ struct ModelEditingInspector: View {
           "Draw an open path across the model. Click to add anchors; drag the numbered anchors to refine the cutting surface. The surface extends through the viewing direction."
         ).font(.system(size: 11)).foregroundStyle(Palette.muted)
         interactionButton("Add path points",.editSketch)
+        CutSurfaceAreaControls()
         precision
         vector("Extrusion direction", \.normal, unit: "")
         ForEach(Array(state.editOptions.path.indices), id: \.self) { i in

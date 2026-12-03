@@ -45,6 +45,7 @@ struct EditOptions: Equatable, Sendable {
   var intervalX = 4.0, intervalY = 4.0, intervalZ = 4.0
   var frame = false, frameThickness = 1.5, frameMargin = 2.0
   var axis = 0, keepOriginal = false, booleanMode = "Union"
+  var surfaceAreas:[CutSurfaceReference]? = nil
   var cutScope = "Whole model"
   var cutRegionModel: UUID?
   var cutRegionSeedLocal: V3?
@@ -82,6 +83,7 @@ struct EditOptions: Equatable, Sendable {
       connectorTop, connectorAngle, tolerance, connectorSpacing, labelWidth, labelDepth, black,
       white, gamma, brushRadius,cutRegionAreaLocal,cutRegionRadiusLocal,repairWeld,repairMaxHole,repairResolution,repairGapWidth,
     ].allSatisfy { $0.isFinite && abs($0) < 1e6 }
+      && (surfaceAreas?.allSatisfy(\.valid) ?? true)
       && ([point, normal, planeRotation] + keys + path + (cutRegionSeedLocal.map { [$0] } ?? [])).allSatisfy {
         $0.x.isFinite && $0.y.isFinite && $0.z.isFinite && simd_reduce_max(abs($0)) < 1e6
       }
@@ -550,6 +552,7 @@ enum ModelEditing {
       add(try source.boolean(shape, 1).mesh(), primary.name + " drilled")
       if o.retainPlug { add(try plug.mesh(), primary.name + " plug") }
     case .cut, .freeCut:
+      if tool == .freeCut,o.surfaceAreas != nil {return try scopedFreeCut(model:primary,options:o,flag:flag)}
       let targets = tool == .cut && o.cutScope == "One area" ? [primary] : models
       consumed = Set(targets.map(\.id))
       for model in targets {
@@ -574,50 +577,7 @@ enum ModelEditing {
           a = try source.plane(normal, simd_dot(point, normal), positive: true)
           bPart = try source.plane(normal, simd_dot(point, normal), positive: false)
         } else {
-          guard o.path.count >= 2 else {
-            throw SliceBoxError.message("Draw at least two free-cut anchors across the model.")
-          }
-          let (u, v, _) = basis(normal)
-          let path = o.path.map { SIMD2(simd_dot($0 - point, u), simd_dot($0 - point, v)) }
-          guard zip(path, path.dropFirst()).allSatisfy({ simd_length($1 - $0) > 0.01 }) else {
-            throw SliceBoxError.message("Free-cut anchors must be distinct.")
-          }
-          let closed = simd_length(path.last! - path[0]) < 0.001 && path.count >= 4
-          var extended = path
-          if !closed {
-            extended[0] -= simd_normalize(path[1] - path[0]) * 10000
-            extended[extended.count - 1] +=
-              simd_normalize(path.last! - path[path.count - 2]) * 10000
-          }
-          let mask = try field(
-            bounds: padded(model.world.bounds, o.precision * 2), step: o.precision, flag: flag
-          ) { p in
-            let q = SIMD2(simd_dot(p - point, u), simd_dot(p - point, v))
-            var nearest = Double.infinity
-            var sign = 1.0
-            for i in 0..<extended.count - 1 {
-              let d = extended[i + 1] - extended[i]
-              let r = q - extended[i]
-              let t = max(0, min(1, simd_dot(r, d) / simd_dot(d, d)))
-              let dist = simd_length(r - d * t)
-              if dist < nearest {
-                nearest = dist
-                sign = d.x * r.y - d.y * r.x >= 0 ? 1 : -1
-              }
-            }
-            if closed {
-              var inside = false
-              for i in 0..<path.count - 1 {
-                let a = path[i]
-                let b = path[i + 1]
-                if (a.y > q.y) != (b.y > q.y), q.x < (b.x - a.x) * (q.y - a.y) / (b.y - a.y) + a.x {
-                  inside.toggle()
-                }
-              }
-              sign = inside ? 1 : -1
-            }
-            return nearest * sign
-          }
+          let mask=try freeCutMask(model:model,options:o,flag:flag)
           (a,bPart) = try source.split(mask)
         }
         guard a.triangleCount > 0, bPart.triangleCount > 0 else {

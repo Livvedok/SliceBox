@@ -17,6 +17,7 @@ struct AssemblyPart:Codable,Identifiable,Equatable,Sendable {
   var label:Int
   var enabled=true,kind=AssemblyCutKind.plane
   var planePoint=V3.zero,planeNormal=V3(0,0,1),regionSeed=V3.zero,partSeed=V3.zero
+  var surfaceAreas:[CutSurfaceReference]? = nil
   var wholePlane=false
   var center=V3.zero,rotation=V3.zero,size=V3(10,10,10)
   var pins=true,automaticPins=true,autoSize=true
@@ -56,6 +57,7 @@ struct AssemblyPlan:Codable,Equatable,Sendable {
       labels.count<=sourceFaces,labels.keys.allSatisfy({(0..<sourceFaces).contains($0)}) else {throw SliceBoxError.message("This assembly plan does not match the model geometry. Detect parts again.")}
     let allowed=Set(parts.map(\.label)).union([0])
     guard labels.values.allSatisfy({allowed.contains($0)}),strokes.allSatisfy({allowed.contains($0.label) && $0.radius.isFinite && $0.radius>0 && $0.radius<10000}),parts.allSatisfy({p in
+      (p.surfaceAreas.map{$0.count<=256 && $0.allSatisfy(\.valid)} ?? true) &&
       p.label>0 && p.name.count<=120 && p.pinCount>=1 && p.pinCount<=6 && p.keys.count<=100 &&
       [p.pinWidth,p.pinLength,p.pinClearance,p.pinSpacing,p.paintOffset].allSatisfy{$0.isFinite} &&
       p.pinWidth>=0.3 && p.pinWidth<=30 && p.pinLength>=0.3 && p.pinLength<=40 && p.pinClearance>=0 && p.pinClearance<=2 && p.pinSpacing>=0 &&

@@ -32,7 +32,7 @@ extension AppState {
     }
   }
   func chooseEditingTool(_ value: ModelEditTool) {
-    cutPlanes=[];activeCutPlane=0;singleCutPlaneID=UUID();cutterResizeMode=false;modelResizeMode=false
+    cutPlanCleared=false;cutPlanes=[];activeCutPlane=0;singleCutPlaneID=UUID();cutterResizeMode=false;modelResizeMode=false
     editingContextID = UUID()
     editingTool = value
     editingPreview = nil
@@ -47,7 +47,7 @@ extension AppState {
     options.keys = []
     options.keyOverrides = [:]
     options.planeRotation = .zero
-    options.path = []
+    options.path = [];options.surfaceAreas=nil
     options.cavities = []
     options.cutRegionSeedLocal=nil;options.cutRegionModel=nil
     options.cutRegionAreaLocal=0;options.cutRegionRadiusLocal=0;options.cutRegionContourCount=0;options.cutRegionHoleCount=0
@@ -96,6 +96,7 @@ extension AppState {
     let options = editOptions
     let operation = editingTool
     let planes=cutPlanSnapshots
+    if operation == .cut,planes.isEmpty {status="Add a cutting plane first.";return}
     if apply, let cached = editingPreview {
       commitEditing(cached)
       return
@@ -190,6 +191,8 @@ extension AppState {
         let (p,n)=ModelEditing.plane(for:model,options:options)
         let local=try ModelEditing.localPlaneCut(source:source,model:model,point:p,normal:n,options:options,flag:flag)
         options.keys=try local.generatedPins(options:options)
+      } else if operation == .freeCut,options.surfaceAreas != nil {
+        options.keys=try ModelEditing.scopedFreeCutKeys(model:model,options:options,flag:flag)
       } else { options.keys = ModelEditing.generatedKeys(mesh: model.world, options: options) }
       if flag.cancelled { throw CancellationError() }
       return options

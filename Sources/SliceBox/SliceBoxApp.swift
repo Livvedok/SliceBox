@@ -7,6 +7,7 @@ import SwiftUI
   func applicationShouldTerminate(_ sender: NSApplication) -> NSApplication.TerminateReply {
     state?.cancelFlag.cancel()
     state?.cutContourFlag.cancel()
+    state?.cutSurfaceFlag.cancel()
     return .terminateNow
   }
 }
@@ -15,6 +16,14 @@ import SwiftUI
   @NSApplicationDelegateAdaptor(SliceBoxAppDelegate.self) private var delegate
   @StateObject private var state = AppState()
   init() {
+    if CommandLine.arguments.contains("--cut-surface-test") {
+      do {
+        try CutSurfaceTests.geometry{tool,options,models in
+          let result=try ModelEditing.run(tool:tool,models:models,options:options,flag:CancellationFlag());for mesh in result.meshes {try MeshAudit.checked(mesh)};return result
+        }
+        try CutSurfaceTests.stateChecks();exit(0)
+      }catch{fputs("FAIL: \(error)\n",stderr);exit(1)}
+    }
     if CommandLine.arguments.contains("--beginner-ux-test") {
       do{try BeginnerUXTests.run();exit(0)}catch{fputs("FAIL: \(error)\n",stderr);exit(1)}
     }
@@ -50,6 +59,7 @@ import SwiftUI
         try MultiPlaneKeyTests.stateChecks()
         try ShapeCutTests.interactions()
         try BeginnerUXTests.run()
+        try CutSurfaceTests.stateChecks()
         try MeshRepairTests.stateChecks()
         try AssemblyTests.stateChecks()
         try AssemblySensitivityTests.stateChecks()
