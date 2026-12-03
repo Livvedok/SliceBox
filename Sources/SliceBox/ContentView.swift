@@ -109,7 +109,7 @@ struct ContentView: View {
           }.padding(30).background(Palette.background.opacity(0.94)).clipShape(RoundedRectangle(cornerRadius:12))
           Spacer()
         }
-        HStack { Text("10 mm reference grid");Spacer();Text("Wheel: zoom · Right-drag: orbit\n⇧ Left-drag: orbit · F: focus selection").multilineTextAlignment(.trailing) }
+        HStack { Text("10 mm reference grid");Spacer();Text("Wheel: zoom · Right-drag: orbit\nSpace + two-finger / Middle-drag: pan · F: focus").multilineTextAlignment(.trailing) }
           .font(.system(size:10)).foregroundStyle(Palette.muted).padding(18).allowsHitTesting(false)
       }
       VStack { Spacer();HStack { EditingPreviewControls();Spacer() }.padding(.leading,16).padding(.bottom,64) }
@@ -128,7 +128,7 @@ struct AboutSheet: View {
   @Environment(\.dismiss) private var dismiss
   var body: some View {
     VStack(spacing:16) {
-      Text("SliceBox 0.9.2").font(.title)
+      Text("SliceBox 0.10.0").font(.title)
       Text("Local model editing, cutting and STL export.")
       Text("AGPL-3.0-or-later · Manifold / Clipper2\nSource and licenses are included in the app.").font(.caption).foregroundStyle(Palette.muted).multilineTextAlignment(.center)
       Button("Done") {dismiss()}.buttonStyle(MintButton())

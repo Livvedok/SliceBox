@@ -23,11 +23,11 @@ The app is developed with AI assistance. Its current automatic part detector is 
 2. Keep model, selection, preview and history state on the main actor. Run expensive geometry on captured immutable values off the main thread.
 3. Preserve cancellation and revision/context/selection checks before installing background results. A canceled or stale operation must not change the document.
 4. Preserve originals on failures. Commit a complete operation with one undo checkpoint; never partially apply a cut sequence.
-5. Keep camera gestures available in every editing tool. Mouse wheel/pinch zoom; right-drag or Left Shift + left-drag orbit. Preview separation must preserve the camera.
+5. Keep camera gestures available in every editing tool. Mouse wheel/pinch zoom; right-drag or Left Shift + left-drag orbit. Space + two-finger trackpad scrolling and middle drag pan both camera and pivot; F resets the offset. Preview separation must preserve the camera.
 6. Use existing coordinate conversion and safe binding/gesture reference helpers. Geometry is millimetres/Z-up; SceneKit display coordinates differ. Do not retain unchecked indices through selection changes or Apply.
 7. Keep `MeshAudit.checked` and STL precision checks. Do not hide invalid topology, discard triangles to silence an error, or claim watertightness from a successful Boolean alone.
 8. For scoped cuts, protect every unselected contour and unrelated model. For multiple planes, use the full partition and final mating surfaces for keys; independent per-plane detachment is not a valid prerequisite.
-9. Preserve same-plane spacing, actual cross-plane socket collision checks, manual-key validation, per-key overrides, and keep-side filtering before joinery.
+9. Shape cut partitions all volumes/planes before fitting keys. Preserve rotated local-axis resizing, proportional/independent sizing, one checkpoint per drag, saved assembly plans, and actual final-pair material coverage. Preserve same-plane spacing, actual cross-plane socket collision checks, manual-key validation, per-key overrides, and keep-side filtering before joinery.
 10. Keep detection proposals editable, sensitivity-controlled and neutrally labelled. Do not describe heuristic detection as semantic AI or expert-level accuracy without measured evidence.
 11. Keep project compatibility: `.slicebox` is the current extension; `.printbox` stays readable. Schema changes need explicit migration/compatibility coverage. Applied geometry and assembly data persist; an unapplied cut stack currently does not.
 12. Do not commit credentials, personal models, inference weights, downloaded vendor software, absolute user paths, generated archives, or test-result dumps. Use owned synthetic fixtures for portable regressions.

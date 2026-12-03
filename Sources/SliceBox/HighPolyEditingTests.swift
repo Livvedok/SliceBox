@@ -72,7 +72,7 @@ import SceneKit
     for tool in ModelEditTool.allCases where tool != .cut {
       var o=base;var models=[model]
       switch tool {
-      case .assembly:
+      case .assembly,.shapeCut:
         var p=AssemblyPart(name:"Part 1",label:1);p.kind = .box;p.pins=false;p.center=b.center+V3(b.size.x*0.3,0,0);p.size=b.size*0.8
         var plan=AssemblyPlan(sourceFaces:model.mesh.triangles.count,sourceHash:AssemblyPlan.fingerprint(model.mesh));plan.parts=[p]
         var assembly=model;assembly.assemblyPlan=plan;models=[assembly]

@@ -18,6 +18,7 @@ SliceBox is a native macOS application, not a Godot, Electron, or web project. `
 | Controls | `ModelEditingInspector.swift`, `ModelTransformControls.swift`, `EditingUX.swift` | Tool settings, bindings and editing UX |
 | Mesh primitives and queries | `Geometry.swift`, `MeshAudit.swift` | Triangles, transforms, bounds, BVH, STL and topology audits |
 | Local plane cuts | `PlaneSection.swift`, `LocalPlaneCut.swift`, `CutContourState.swift`, `CutContourViewport.swift` | Closed contour extraction, scope matching, protected areas and highlights |
+| Shaped cut plans | `ShapeCutEngine.swift`, `ShapeCutControls.swift`, `CutterResizeViewport.swift` | Full mixed volume/plane partition, final-pair keys, linked/local-axis resize handles |
 | Plane sequences | `MultiPlaneCut.swift`, `MultiPlanePartition.swift`, `MultiPlaneJoinery.swift` | Plane stack, simultaneous partitioning and final-piece key placement |
 | Joinery | `KeyPlacement.swift`, `PlaneGizmo.swift` | Profiles, footprint samples, candidate search and handles |
 | Preview/export | `PreviewSeparation.swift`, `STLExport.swift` | Display-only separation, validated atomic batch export |
@@ -60,6 +61,14 @@ Bindings and gesture references can outlive a selection, preview, or Apply. Exis
 Side-retention filters run before multi-plane joinery. `CutPlanJoinery` uses the retained final pieces to locate the actual negative/positive mating pair for each pin. Candidate footprints must remain in the chosen contour and in the material of those two pieces. Minimum spacing applies to keys on the same plane; keys across planes are checked for actual socket collisions. Manual keys and per-key settings are validated too. Keys that extend outside their pair, enter a protected contour, or span a third piece are rejected before commit.
 
 This full-plan path is essential: routing a keyed multi-plane plan through independent `localPlaneCut` calls reintroduces the “contour alone cannot detach” failure. Single-plane operations retain their own local-cut path.
+
+## Shape cuts and camera panning
+
+Shape cut uses saved `AssemblyPart`/`AssemblyPlan` data with box, ellipsoid, cylinder and plane cutters. `ShapeCutLayout` runs the generalized cell partition with Boolean volumes, preserving scoped plane reconnections. It fits keys after partitioning, validates exact male/socket material coverage in a unique pair, and checks cross-cutter socket collisions. Worker results use the existing edit/refresh context guards and commit atomically. Assembly builder retains its paint/shell workflow.
+
+Cutter resize handles operate in the cutter's rotated local axes; model transforms are converted explicitly. Face handles use Linked/Independent sizing; corners scale uniformly. A drag checkpoints once and invalidates affected key guides. Shift during an active resize changes proportions rather than starting orbit; Shift-drag away from an active handle remains the camera override.
+
+Camera pan stores a view-only offset from the geometry pivot, translating the camera and target together. Space + trackpad scrolling and middle drag route before tool input. Pivot offsets persist through orbit/zoom and reset on framing/presets/new selection. Do not persist the camera offset into model or export coordinates.
 
 ## Assembly detection
 

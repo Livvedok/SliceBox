@@ -14,13 +14,14 @@ enum EditingVisuals {
 extension ModelEditTool {
   var group: EditingToolGroup {
     switch self {
-    case .cut,.freeCut,.split,.part,.assembly: return .cut
+    case .cut,.freeCut,.split,.part,.assembly,.shapeCut: return .cut
     case .hollow,.drill,.label,.fill,.repair: return .shape
     default: return .arrange
     }
   }
   var icon: String {
     switch self {
+    case .shapeCut:return "cube.transparent"
     case .assembly:return "puzzlepiece.extension"
     case .repair: return "bandage"
     case .cut: return "square.split.2x1"
@@ -40,6 +41,7 @@ extension ModelEditTool {
   }
   var hint: String {
     switch self {
+    case .shapeCut:return "Add spheres, boxes or cylinders. Resize the handles, combine cutters, then preview all parts and fitted keys together."
     case .assembly:return "Detect assembly parts, refine colored boundaries or shaped cutters, then preview all cuts and fitted pins together."
     case .repair: return "Clean damaged geometry, stitch seams and close holes. Preview the validated repair before applying."
     case .cut: return "Position the plane or draw a line across the model. Preview both sides before applying."
@@ -79,8 +81,9 @@ extension AppState {
   }
   var editingReadiness: String? {
     guard !selectedModels.isEmpty else { return "Select a model in the viewport or model list." }
-    if editingTool == .assembly {
-      guard let plan=model?.assemblyPlan,plan.parts.contains(where:{$0.enabled}) else{return "Detect parts or add an assembly region first."}
+    if editingTool == .assembly || editingTool == .shapeCut {
+      guard let plan=model?.assemblyPlan,plan.parts.contains(where:{$0.enabled}) else{return editingTool == .shapeCut ? "Add a sphere, box or cylinder to start a cut plan.":"Detect parts or add an assembly region first."}
+      if editingTool == .shapeCut,plan.parts.contains(where:{$0.enabled && [.paint,.shell].contains($0.kind)}) {return "Painted regions and existing shells use Assembly builder. Disable them to use Shape cut."}
       if plan.parts.filter(\.enabled).count>12 {return "Enable up to 12 assembly cuts."}
     }
     if let readiness=cutPlanReadiness { return readiness }

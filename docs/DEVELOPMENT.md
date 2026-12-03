@@ -54,6 +54,9 @@ The Python checker reads the generated manifest and checks directed edges and ve
 # Full-plan joint-dependent cuts, crossed/nearby planes, keys and UI-state refresh.
 dist/SliceBox.app/Contents/MacOS/SliceBox --multi-plane-key-test
 
+# Mixed shape cuts, resizing and camera-panning regressions.
+dist/SliceBox.app/Contents/MacOS/SliceBox --shape-cut-test
+
 # Native SwiftUI/SceneKit captures of the existing review states.
 dist/SliceBox.app/Contents/MacOS/SliceBox --ux-review
 ```
@@ -92,6 +95,7 @@ Avoid concurrently running two suites into the same output directory. Actual Int
 | --- | --- |
 | Local contours and protected areas | `LocalPlaneCutTests.swift` |
 | Plane stacks, camera and atomic undo | `Editor070Tests.swift` |
+| Shaped cuts, resize and pan | `ShapeCutTests.swift`, `EditingUXReview.swift` |
 | Multi-plane pin placement | `MultiPlaneKeyTests.swift` |
 | Retained bindings / apply state | `EditingTests.swift`, `EditingFixTests.swift` |
 | Camera, handles and input routing | `ViewportInteractionTests.swift`, `EditingUXTests.swift` |

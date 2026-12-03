@@ -76,10 +76,14 @@ struct ModelViewport: NSViewRepresentable {
 @MainActor final class ModelSceneView: SCNView {
   weak var state: AppState?
   var cameraPointerGesture = false
+  var cameraPanGesture=false,spacePressed=false,lastScrollWasPan=false
+  var cameraPanOffset=V3.zero
+  var cameraPivotSelection=""
   var suppressToolUntilMouseUp = false
   var gizmoDrag: TransformGizmoDrag?
   var planeGizmoDrag: PlaneGizmoDrag?
   var assemblyGizmoDrag:AssemblyGizmoDrag?
+  var cutterResizeDrag:CutterResizeDrag?
   var guideRevision = -1
   var lastSeparationKey: PreviewLayoutKey?
   var lastPreviewMode = EditingPreviewMode.result
@@ -120,6 +124,7 @@ struct ModelViewport: NSViewRepresentable {
   override var acceptsFirstResponder: Bool { true }
   func setupCamera() {
     guard let s = state, let c = pointOfView else { return }
+    cameraPanOffset = .zero
     let pivot=orbitPivot(),target=worldPoint(pivot)
     let boxes=s.project.models.map { $0.mesh.transformedBounds($0.transform) }
     let span=max(30,boxes.isEmpty ? 100:length(Bounds(boxes.flatMap { [$0.min,$0.max] }).size))
@@ -263,7 +268,7 @@ struct ModelViewport: NSViewRepresentable {
       return
     }
     previewGeometryID = nil; previewGeometries = []
-    if s.editingTool == .assembly {rebuildAssemblyGuides(root,s);return}
+    if [.assembly,.shapeCut].contains(s.editingTool) {rebuildAssemblyGuides(root,s);return}
     if s.editingTool == .repair,let analysis=s.repairAnalysis,s.repairAnalysisSignature?.matches(model)==true {
       for (segments,color) in [(analysis.open,NSColor.systemOrange),(analysis.junctions,NSColor.systemPurple),(analysis.winding,NSColor.systemRed)] where !segments.isEmpty {
         let node=lineNode(segments.flatMap{[$0.0,$0.1]},color:color);node.renderingOrder=95
@@ -345,6 +350,7 @@ struct ModelViewport: NSViewRepresentable {
   override func mouseDown(with event: NSEvent) {
     guard let s = state, !s.busy else { return }
     window?.makeFirstResponder(self)
+    if spacePressed {cancelToolGesture();cameraPanGesture=true;return}
     if leftShift(event.modifierFlags) {
       cancelToolGesture()
       cameraPointerGesture = true
@@ -362,8 +368,10 @@ struct ModelViewport: NSViewRepresentable {
         return
       }
     }
+    if beginCutterResize(event) {return}
     if beginAssemblyGizmoDrag(event) {return}
     if beginPlaneGizmoDrag(event) { return }
+    if selectCutter(event) {return}
     if beginGizmoDrag(event) { NSCursor.closedHand.set(); return }
     painted = []
     s.paintStrokeActive=false
@@ -408,7 +416,7 @@ struct ModelViewport: NSViewRepresentable {
     }
     if let (id, _, p) = pick(event) {
       if s.selected != id {s.selectModel(id,extend:event.modifierFlags.contains(.command))}
-      if s.editingTool == .assembly,s.tool == .select,let (_,face,_)=pick(event) {s.assemblySurfacePick(id:id,face:face,point:p)}
+      if [.assembly,.shapeCut].contains(s.editingTool),s.tool == .select,let (_,face,_)=pick(event) {s.assemblySurfacePick(id:id,face:face,point:p)}
       if s.tool == .move {
         dragID = id
         dragPoint = p
@@ -429,6 +437,8 @@ struct ModelViewport: NSViewRepresentable {
     return V3(Double(a.x) + d.x * k, -Double(a.z) - d.z * k, dragHeight)
   }
   override func mouseDragged(with event: NSEvent) {
+    if cameraPanGesture || spacePressed {panCamera(dx:event.deltaX,dy:event.deltaY);return}
+    if cutterResizeDrag != nil {continueCutterResize(event);return}
     guard let s = state, !s.busy else { return }
     if leftShift(event.modifierFlags) {
       if !cameraPointerGesture { cancelToolGesture(); cameraPointerGesture = true }
@@ -471,9 +481,9 @@ struct ModelViewport: NSViewRepresentable {
     if s.tool == .select { super.mouseDragged(with: event) }
   }
   override func mouseUp(with event: NSEvent) {
-    if cameraPointerGesture || suppressToolUntilMouseUp || gizmoDrag != nil || planeGizmoDrag != nil || assemblyGizmoDrag != nil {
+    if cameraPanGesture || cameraPointerGesture || suppressToolUntilMouseUp || gizmoDrag != nil || planeGizmoDrag != nil || assemblyGizmoDrag != nil || cutterResizeDrag != nil {
       cancelToolGesture()
-      cameraPointerGesture = false
+      cameraPointerGesture = false;cameraPanGesture=false
       suppressToolUntilMouseUp = false
       if state?.tool == .select || state?.editingPreview != nil { super.mouseUp(with: event) }
       return
@@ -487,6 +497,9 @@ struct ModelViewport: NSViewRepresentable {
     if state?.tool == .select || state?.editingPreview != nil { super.mouseUp(with: event) }
   }
   override func keyDown(with event: NSEvent) {
+    if event.keyCode == 49 {
+      spacePressed=true;suppressToolUntilMouseUp=true;cancelToolGesture();NSCursor.openHand.set();return
+    }
     if event.keyCode == 53 {
       if state?.editingPreview != nil { state?.discardEditingPreview() }
       else { cancelToolGesture(); state?.setEditingInteraction(.select) }

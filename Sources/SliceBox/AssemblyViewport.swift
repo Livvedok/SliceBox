@@ -11,8 +11,8 @@ struct AssemblyGizmoDrag {
 
 extension ModelSceneView {
   func beginAssemblyGizmoDrag(_ event:NSEvent)->Bool {
-    guard let s=state,s.editingTool == .assembly,s.editingPreview==nil,!s.showTransformGizmo,
-      [.select,.move].contains(s.tool),let model=s.model,let part=s.assemblyPart else{return false}
+    guard let s=state,[.assembly,.shapeCut].contains(s.editingTool),s.editingPreview==nil,!s.showTransformGizmo,
+      [.select,.move].contains(s.tool),let model=s.model,let part=s.assemblyPart,(!s.cutterResizeMode || part.kind == .plane) else{return false}
     for hit in hitTest(convert(event.locationInWindow,from:nil),options:[.searchMode:SCNHitTestSearchMode.all.rawValue]) {
       let fields=(hit.node.name ?? "").split(separator:":")
       guard fields.count==5,fields[0]=="assembly-gizmo",fields[1]==Substring(s.planeGizmoMode.rawValue),let axis=Int(fields[2]),(0..<3).contains(axis),fields[3]==Substring(model.id.uuidString),fields[4]==Substring(s.editingContextID.uuidString) else{continue}
@@ -26,7 +26,7 @@ extension ModelSceneView {
     };return false
   }
   func continueAssemblyGizmoDrag(_ event:NSEvent) {
-    guard let s=state,var drag=assemblyGizmoDrag,s.editingTool == .assembly,s.selected==drag.gesture.model,s.editingContextID==drag.gesture.context,s.assemblySelectedPart==drag.part.id,
+    guard let s=state,var drag=assemblyGizmoDrag,[.assembly,.shapeCut].contains(s.editingTool),s.selected==drag.gesture.model,s.editingContextID==drag.gesture.context,s.assemblySelectedPart==drag.part.id,
       let p=editingPlanePoint(event,point:drag.gesture.point,normal:drag.gesture.dragNormal) else{assemblyGizmoDrag=nil;return}
     var g=drag.gesture,point=g.point,direction=V3.zero;direction[g.axis]=1
     let inverse=simd_inverse(drag.transform.matrix)
@@ -59,13 +59,29 @@ extension ModelSceneView {
   }
   func rebuildAssemblyGuides(_ root:SCNNode,_ s:AppState) {
     guard let model=s.model else{return}
-    if s.assemblyShowDetectionBoxes,let boxes=model.assemblyPlan?.detectionBoxes {
+    if s.editingTool == .assembly,s.assemblyShowDetectionBoxes,let boxes=model.assemblyPlan?.detectionBoxes {
       let selected=Set(s.assemblyPart?.detectionBoxIDs ?? [])
       for (i,box) in boxes.enumerated() {
         let p=box.corners.map(model.transform.apply)
         let edges=(0..<8).flatMap{a in [1,2,4].compactMap{bit -> [V3]? in a&bit==0 ? [p[a],p[a|bit]]:nil}}.flatMap{$0}
         let node=lineNode(edges,color:selected.contains(i) ? .systemYellow:.systemCyan)
         node.opacity=selected.contains(i) ? 0.85:0.22;node.name="assembly-fit-box:\(i)";root.addChildNode(node)
+      }
+    }
+    if s.editingTool == .shapeCut,let plan=model.assemblyPlan {
+      for other in plan.parts where other.id != s.assemblySelectedPart && other.enabled {
+        let color=EditingVisuals.result(other.label-1),wire:SCNNode
+        if [.box,.ellipsoid,.cylinder].contains(other.kind) {
+          let mesh=AssemblyGeometry.cutter(other).transformed(by:model.transform)
+          wire=SCNNode(geometry:geometry(mesh,color:color));wire.geometry?.firstMaterial?.fillMode = .lines
+        }else if other.kind == .plane {
+          let point=model.transform.apply(other.planePoint),normal=unit(model.transform.matrix*other.planeNormal)
+          let (u,v,_)=ModelEditing.basis(normal),d=max(10,length(model.mesh.bounds.size)*abs(model.transform.scale)*0.6)
+          let p=[point-u*d-v*d,point+u*d-v*d,point+u*d+v*d,point-u*d+v*d]
+          wire=lineNode((0..<4).flatMap{[p[$0],p[($0+1)%4]]},color:color)
+        }else{continue}
+        wire.name="shape-cutter:\(other.id)";wire.opacity=0.3;wire.renderingOrder=79
+        wire.geometry?.materials.forEach{$0.readsFromDepthBuffer=false;$0.writesToDepthBuffer=false};root.addChildNode(wire)
       }
     }
     guard let part=s.assemblyPart else{return}
@@ -88,8 +104,8 @@ extension ModelSceneView {
       }
     }else if [.box,.ellipsoid,.cylinder].contains(part.kind) {
       let mesh=AssemblyGeometry.cutter(part).transformed(by:transform)
-      let node=SCNNode(geometry:geometry(mesh,color:color));node.opacity=0.24;root.addChildNode(node)
-      let wire=SCNNode(geometry:geometry(mesh,color:color));wire.geometry?.firstMaterial?.fillMode = .lines;wire.opacity=0.6;root.addChildNode(wire)
+      let node=SCNNode(geometry:geometry(mesh,color:color));node.opacity=0.18;node.name="shape-cutter:\(part.id)";node.renderingOrder=80;node.geometry?.materials.forEach{$0.readsFromDepthBuffer=false;$0.writesToDepthBuffer=false};root.addChildNode(node)
+      let wire=SCNNode(geometry:geometry(mesh,color:color));wire.geometry?.firstMaterial?.fillMode = .lines;wire.opacity=0.3;wire.renderingOrder=81;wire.geometry?.materials.forEach{$0.readsFromDepthBuffer=false;$0.writesToDepthBuffer=false};root.addChildNode(wire)
     }
     if part.pins {
       for key in part.keys {
@@ -100,7 +116,8 @@ extension ModelSceneView {
       }
     }
     if [.plane,.box,.ellipsoid,.cylinder].contains(part.kind),[.select,.move].contains(s.tool),!s.showTransformGizmo {
-      drawAxisGizmo(root,pivot:transform.apply(part.kind == .plane ? part.planePoint:part.center),mode:s.planeGizmoMode,prefix:"assembly-gizmo",model:model.id,context:s.editingContextID,active:assemblyGizmoDrag?.axis)
+      if s.cutterResizeMode && part.kind != .plane {drawCutterResize(root,model:model,part:part)}
+      else {drawAxisGizmo(root,pivot:transform.apply(part.kind == .plane ? part.planePoint:part.center),mode:s.planeGizmoMode,prefix:"assembly-gizmo",model:model.id,context:s.editingContextID,active:assemblyGizmoDrag?.axis)}
     }
   }
 }

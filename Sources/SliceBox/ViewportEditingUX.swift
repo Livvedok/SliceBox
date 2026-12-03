@@ -38,6 +38,7 @@ extension ModelSceneView {
   }
   func focusSelection(allPreview: Bool = false) {
     guard let s = state, let camera = pointOfView else { return }
+    cameraPanOffset = .zero
     let boxes: [Bounds]
     if let preview = s.editingPreview {
       let indices: [Int]
@@ -61,7 +62,7 @@ extension ModelSceneView {
     defaultCameraController.target = target
     defaultCameraController.pointOfView = camera
     camera.simdOrientation=orientation
-    refreshEditingGuides()
+    refreshEditingGuides();updatePivotGuide()
   }
   override func updateTrackingAreas() {
     super.updateTrackingAreas()
@@ -82,9 +83,9 @@ extension ModelSceneView {
     clearEditingHover()
     guard let s = state, s.workflow == .edit, !s.busy,
       let world = scene?.rootNode.childNode(withName:"world",recursively:false) else { return }
-    if leftShift(event.modifierFlags) { NSCursor.openHand.set(); return }
+    if spacePressed || leftShift(event.modifierFlags) { NSCursor.openHand.set(); return }
     let hits = hitTest(convert(event.locationInWindow,from:nil),options:[.searchMode:SCNHitTestSearchMode.all.rawValue,.backFaceCulling:false])
-    if let handle = hits.first(where: { ($0.node.name ?? "").hasPrefix("gizmo:") || ($0.node.name ?? "").hasPrefix("assembly-gizmo:") || ($0.node.name ?? "").hasPrefix("plane-gizmo:") || ($0.node.name ?? "").hasPrefix("edit-anchor:") || ($0.node.name ?? "").hasPrefix("edit-key:") || $0.node.name == "cut-origin" })?.node {
+    if let handle = hits.first(where: { ($0.node.name ?? "").hasPrefix("cutter-resize:") || ($0.node.name ?? "").hasPrefix("gizmo:") || ($0.node.name ?? "").hasPrefix("assembly-gizmo:") || ($0.node.name ?? "").hasPrefix("plane-gizmo:") || ($0.node.name ?? "").hasPrefix("edit-anchor:") || ($0.node.name ?? "").hasPrefix("edit-key:") || $0.node.name == "cut-origin" })?.node {
       hoveredHandle = handle
       handle.geometry?.materials.forEach { $0.emission.contents = NSColor(white:0.6,alpha:1) }
       NSCursor.openHand.set(); return

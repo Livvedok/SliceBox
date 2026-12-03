@@ -2,6 +2,14 @@
 
 Selected changes in the current model-editor line. This is not a complete history of the earlier printing prototype.
 
+## 0.10.0
+
+- Added Space + two-finger trackpad pan and middle-mouse drag to move the camera and orbit pivot together; F resets it.
+- Added Shape cut with boxes/cubes, spheres/ellipsoids, cylinders and planes in one plan.
+- Partition all shaped cuts before fitting keys and matching sockets to final pieces; validate curved interfaces, manual keys and cross-cutter collisions.
+- Added linked/independent size fields, rotated local-axis face handles and uniform corner handles, with one Undo per drag.
+- Added geometry, dense-fixture, camera-routing and native resize-interaction regressions.
+
 ## 0.9.2
 
 - Renamed the app, UI, executable, package and Swift source target to SliceBox.

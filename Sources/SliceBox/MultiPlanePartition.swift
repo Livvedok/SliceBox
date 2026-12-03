@@ -6,12 +6,13 @@ extension ModelEditing {
   // Partition once by all planes, then reconnect only protected interfaces.
   // This avoids repeatedly intersecting each fragment with overlapping copies
   // of the original surface, and allows each plane its own local contour.
-  static func partitionPlanes(model: EditorModel,steps: [CutPlaneStep],flag: CancellationFlag) throws -> [Mesh] {
+  static func partitionPlanes(model: EditorModel,steps: [CutPlaneStep],flag: CancellationFlag,volumes:[Int:Mesh]=[:]) throws -> [Mesh] {
     let source=try NativeSolid(model.world),mesh=try source.mesh(),tree=BVH(mesh.triangles)
-    struct Section { let plane: PlaneSection;let selected: Int? }
+    struct Section { let plane: PlaneSection?;let selected: Int?;let volume:NativeSolid? }
     var sections=[Section]()
     for (i,step) in steps.enumerated() {
       if flag.cancelled {throw CancellationError()}
+      if let cutter=volumes[i] {sections.append(Section(plane:nil,selected:nil,volume:try NativeSolid(cutter)));continue}
       let o=step.options
       guard o.finite,length(o.normal)>1e-8,o.planeSize>0 else {throw SliceBoxError.message("Plane \(i+1) has invalid settings.")}
       let (p,n)=plane(for:model,options:o)
@@ -23,18 +24,21 @@ extension ModelEditing {
       guard !section.segments.isEmpty else {throw SliceBoxError.message("Plane \(i+1) does not intersect the model.")}
       let selected=o.cutScope == "One area" ? section.selected(options:o,model:model)?.index:nil
       if o.cutScope == "One area",section.ambiguous || selected==nil {throw SliceBoxError.message("Plane \(i+1): pick a valid closed cut area again.")}
-      sections.append(Section(plane:section,selected:selected))
+      sections.append(Section(plane:section,selected:selected,volume:nil))
     }
     struct Cell { let bits:Int,solid:NativeSolid,mesh:Mesh,tree:BVH }
     var cells=[Cell(bits:0,solid:source,mesh:mesh,tree:tree)]
     for (i,section) in sections.enumerated() {
-      var next=[Cell]()
-      let n=section.plane.normal,offset=simd_dot(section.plane.point,n)
+      var next=[Cell](),negativeMaterial=false,positiveMaterial=false
+      let n=section.plane?.normal ?? V3(0,0,1),offset=section.plane.map{simd_dot($0.point,n)} ?? 0
       for cell in cells {
         for positive in [false,true] {
           if flag.cancelled {throw CancellationError()}
-          let half=try cell.solid.plane(n,offset,positive:positive)
+          let half:NativeSolid
+          if let volume=section.volume {half=try cell.solid.boolean(volume,positive ? 2:1)}
+          else {half=try cell.solid.plane(n,offset,positive:positive)}
           guard half.triangleCount>0,half.volume>1e-9 else {continue}
+          if positive {positiveMaterial=true}else{negativeMaterial=true}
           for component in try half.mesh().connectedSolids {
             let solid=try NativeSolid(component)
             next.append(Cell(bits:cell.bits | (positive ? 1<<i:0),solid:solid,mesh:component,tree:BVH(component.triangles)))
@@ -42,13 +46,14 @@ extension ModelEditing {
           }
         }
       }
+      if section.volume != nil, !negativeMaterial || !positiveMaterial {throw SliceBoxError.message("Cutter \(i+1) must intersect the model and leave material inside and outside it.")}
       cells=next
     }
     var parent=Array(cells.indices)
     func root(_ node:Int)->Int {var n=node;while parent[n] != n {parent[n]=parent[parent[n]];n=parent[n]};return n}
     for (i,section) in sections.enumerated() {
-      guard let selected=section.selected else {continue}
-      let bit=1<<i,n=section.plane.normal,p=section.plane.point
+      guard let selected=section.selected,let plane=section.plane else {continue}
+      let bit=1<<i,n=plane.normal,p=plane.point
       let grouped=Dictionary(grouping:cells.indices,by:{cells[$0].bits})
       for a in cells.indices where cells[a].bits & bit != 0 {
         guard let opposite=grouped[cells[a].bits & ~bit] else {continue}
@@ -56,7 +61,7 @@ extension ModelEditing {
         for triangle in cells[a].mesh.triangles {
           if flag.cancelled {throw CancellationError()}
           guard simd_dot(triangle.normal,n)<(-0.999999),abs(simd_dot(triangle.center-p,n))<0.001,
-            let region=section.plane.region(at:triangle.center),region.index != selected else {continue}
+            let region=plane.region(at:triangle.center),region.index != selected else {continue}
           for b in opposite where !joined.contains(b) {
             if [0.001,0.0001].contains(where:{cells[b].tree.contains(triangle.center-n*$0)}) {
               let ra=root(a),rb=root(b);parent[ra]=rb;joined.insert(b)
@@ -73,9 +78,8 @@ extension ModelEditing {
       let solid=try NativeSolid.union(indices.map{cells[$0].solid}),output=try solid.mesh()
       let retained=steps.enumerated().allSatisfy{i,step in
         if step.options.keepSide == "Both"{return true}
-        if let selected=sections[i].selected {
-          let section=sections[i].plane
-          let faces=output.triangles.filter{abs(simd_dot($0.center-section.point,section.normal))<0.001 && sections[i].plane.region(at:$0.center)?.index==selected}
+        if let selected=sections[i].selected,let section=sections[i].plane {
+          let faces=output.triangles.filter{abs(simd_dot($0.center-section.point,section.normal))<0.001 && section.region(at:$0.center)?.index==selected}
           let positive=faces.contains{simd_dot($0.normal,section.normal)<(-0.999999)},negative=faces.contains{simd_dot($0.normal,section.normal)>0.999999}
           if !positive && !negative{return true}
           return step.options.keepSide == "Positive" ? positive:negative

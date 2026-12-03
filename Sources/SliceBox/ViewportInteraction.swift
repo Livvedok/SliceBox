@@ -57,7 +57,7 @@ extension ModelSceneView {
   func refreshCameraControl() {
     allowsCameraControl = false
   }
-  func orbitPivot() -> V3 {
+  func geometryOrbitPivot() -> V3 {
     guard let s=state else { return .zero }
     if s.editingPreview != nil,!s.editingPreviewBounds.isEmpty {
       let indices=s.selectedPreviewPart.map { [$0] } ?? Array(s.editingPreviewBounds.indices)
@@ -67,31 +67,37 @@ extension ModelSceneView {
       if !boxes.isEmpty { return Bounds(boxes.flatMap { [$0.min,$0.max] }).center }
     }
     if s.editingTool == .cut,s.editOptions.cutScope == "One area",let area=s.selectedCutRegion { return area.interior }
-    if s.editingTool == .assembly,let part=s.assemblyPart,let model=s.model {return model.transform.apply(part.center)}
+    if [.assembly,.shapeCut].contains(s.editingTool),let part=s.assemblyPart,let model=s.model {return model.transform.apply(part.center)}
     let models=s.selectedModels.isEmpty ? s.project.models:s.selectedModels
     let boxes=models.map { displayedBounds[$0.id] ?? $0.mesh.transformedBounds($0.transform) }
     return boxes.isEmpty ? .zero:Bounds(boxes.flatMap { [$0.min,$0.max] }).center
   }
+  func orbitPivot() -> V3 {geometryOrbitPivot()+cameraPanOffset}
   func updateOrbitPivot() {
+    let selection=(state?.selectedIDs.map(\.uuidString).sorted().joined(separator:",") ?? "")+"/\(state?.selectedPreviewPart ?? -1)/\(state?.assemblySelectedPart?.uuidString ?? "")"
+    if cameraPivotSelection != selection {cameraPanOffset = .zero;cameraPivotSelection=selection}
+
     let next=worldPoint(orbitPivot()),old=defaultCameraController.target
-    guard next.x != old.x || next.y != old.y || next.z != old.z else {return}
+    guard next.x != old.x || next.y != old.y || next.z != old.z else {updatePivotGuide();return}
     let transform=pointOfView?.simdTransform
     defaultCameraController.target=next
     if let transform {pointOfView?.simdTransform=transform}
+    updatePivotGuide()
   }
   func cancelToolGesture() {
     state?.paintStrokeActive = false
     state?.transformDragLabel = nil
     planeGizmoDrag = nil; cutOriginContext = nil
-    assemblyGizmoDrag=nil;state?.assemblyLastPaintPoint=nil
+    cutterResizeDrag=nil;assemblyGizmoDrag=nil;state?.assemblyLastPaintPoint=nil
     editingDrag = nil; cutSketchStart = nil; editDragOrigin = nil; movingCutOrigin = false
     dragID = nil; dragPoint = nil; firstDrag = true; gizmoDrag = nil
     painted = []
   }
   override func flagsChanged(with event: NSEvent) {
+    if cutterResizeDrag != nil {super.flagsChanged(with:event);return}
     if leftShift(event.modifierFlags) {
       // Do not resume a half-completed sketch/paint/model drag when Shift is released.
-      if assemblyGizmoDrag != nil || planeGizmoDrag != nil || editingDrag != nil || cutSketchStart != nil || gizmoDrag != nil || dragID != nil || state?.paintStrokeActive == true {
+      if cutterResizeDrag != nil || assemblyGizmoDrag != nil || planeGizmoDrag != nil || editingDrag != nil || cutSketchStart != nil || gizmoDrag != nil || dragID != nil || state?.paintStrokeActive == true {
         suppressToolUntilMouseUp = true
       }
       cancelToolGesture()
@@ -133,12 +139,62 @@ extension ModelSceneView {
     }
     needsDisplay = true
   }
+  func panCamera(dx:Double,dy:Double) {
+    guard state?.busy == false,dx.isFinite,dy.isFinite,let node=pointOfView,let camera=node.camera else{return}
+    defaultCameraController.stopInertia();updateOrbitPivot()
+    let target=defaultCameraController.target
+    let distance=simd_length(node.simdPosition-SIMD3<Float>(Float(target.x),Float(target.y),Float(target.z)))
+    let span=camera.usesOrthographicProjection ? camera.orthographicScale*2:Double(distance)*2*tan(camera.fieldOfView * .pi/360)
+    let units=span/max(1,Double(bounds.height))
+    let right=simd_act(node.simdOrientation,SIMD3<Float>(1,0,0)),up=simd_act(node.simdOrientation,SIMD3<Float>(0,1,0))
+    let delta=right*Float(-dx*units)+up*Float(dy*units)
+    let offset=V3(Double(delta.x),-Double(delta.z),Double(delta.y))
+    guard length(cameraPanOffset+offset)<100000 else{return}
+    cameraPanOffset+=offset;node.simdPosition+=delta
+    defaultCameraController.target=SCNVector3(Double(target.x)+Double(delta.x),Double(target.y)+Double(delta.y),Double(target.z)+Double(delta.z))
+    updatePivotGuide();needsDisplay=true
+  }
+  func updatePivotGuide() {
+    guard let root=scene?.rootNode else{return}
+    let old=root.childNode(withName:"camera-pivot-guide",recursively:false)
+    guard length(cameraPanOffset)>0.00001 else{old?.removeFromParentNode();return}
+    let guide=old ?? SCNNode(geometry:SCNSphere(radius:0.45))
+    if old==nil {
+      guide.name="camera-pivot-guide";guide.geometry?.materials=[material(.systemYellow,emission:true)]
+      guide.renderingOrder=120;guide.geometry?.materials.forEach{$0.readsFromDepthBuffer=false;$0.writesToDepthBuffer=false};root.addChildNode(guide)
+    }
+    guide.position=defaultCameraController.target
+  }
+  override func keyUp(with event:NSEvent) {
+    if event.keyCode==49 {spacePressed=false;NSCursor.arrow.set();return}
+    super.keyUp(with:event)
+  }
+  override func resignFirstResponder()->Bool {
+    spacePressed=false;cameraPanGesture=false;lastScrollWasPan=false;cancelToolGesture();return super.resignFirstResponder()
+  }
+  override func otherMouseDown(with event:NSEvent) {
+    guard event.buttonNumber==2 else{super.otherMouseDown(with:event);return}
+    guard state?.busy == false else{return}
+    window?.makeFirstResponder(self);suppressToolUntilMouseUp=true;cancelToolGesture();cameraPanGesture=true;NSCursor.closedHand.set()
+  }
+  override func otherMouseDragged(with event:NSEvent) {
+    if cameraPanGesture {panCamera(dx:event.deltaX,dy:event.deltaY)}else{super.otherMouseDragged(with:event)}
+  }
+  override func otherMouseUp(with event:NSEvent) {
+    if event.buttonNumber==2 {cameraPanGesture=false;NSCursor.arrow.set()}else{super.otherMouseUp(with:event)}
+  }
   func cameraScroll(dx: Double, dy: Double, precise: Bool) {
     if precise { orbitCamera(dx: dx, dy: dy) }
     else { zoomCamera((dy != 0 ? dy : dx) * 0.08) }
   }
   override func scrollWheel(with event: NSEvent) {
     guard state?.busy == false else { return }
+    if spacePressed {
+      suppressToolUntilMouseUp=true;cancelToolGesture();lastScrollWasPan=true
+      panCamera(dx:event.scrollingDeltaX,dy:event.scrollingDeltaY);return
+    }
+    if lastScrollWasPan && !event.momentumPhase.isEmpty {return}
+    lastScrollWasPan=false
     if leftShift(event.modifierFlags) && event.hasPreciseScrollingDeltas {
       cameraScroll(dx: event.scrollingDeltaX, dy: event.scrollingDeltaY, precise: event.hasPreciseScrollingDeltas)
     } else { zoomCamera(event.scrollingDeltaY * (event.hasPreciseScrollingDeltas ? 0.02:0.08)) }

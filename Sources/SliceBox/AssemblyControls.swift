@@ -4,6 +4,7 @@ import simd
 
 struct AssemblyControls:View {
   @EnvironmentObject var state:AppState
+  var selectedOnly=false
   func binding<T>(_ part:AssemblyPart,_ key:WritableKeyPath<AssemblyPart,T>)->Binding<T> {
     let model=state.selected,context=state.editingContextID
     return Binding(get:{state.model?.assemblyPlan?.parts.first{$0.id==part.id}?[keyPath:key] ?? part[keyPath:key]},set:{value in
@@ -29,7 +30,10 @@ struct AssemblyControls:View {
       }
     })
   }
-  var body:some View {
+  @ViewBuilder var body:some View {
+    if selectedOnly {if let p=state.assemblyPart {selectedControls(p)}} else{assemblyBody}
+  }
+  var assemblyBody:some View {
     VStack(alignment:.leading,spacing:12){
       Picker("Detection method",selection:Binding(get:{state.assemblyDetectionOptions.selectedMethod},set:{state.assemblyDetectionOptions.method=$0})) {
         ForEach(AssemblyDetectionMethod.allCases,id:\.self){Text($0.rawValue).tag($0)}
@@ -75,7 +79,7 @@ struct AssemblyControls:View {
   @ViewBuilder func selectedControls(_ p:AssemblyPart)->some View {
     Divider()
     Text("\(p.name) · boundary").font(.system(size:12,weight:.semibold))
-    Picker("Cut shape",selection:binding(p,\.kind)) {ForEach(AssemblyCutKind.allCases.filter{$0 != .shell || p.kind == .shell},id:\.self){Text($0.rawValue).tag($0)}}.font(.system(size:11))
+    Picker("Cut shape",selection:binding(p,\.kind)) {ForEach(AssemblyCutKind.allCases.filter{state.editingTool == .shapeCut ? [.plane,.box,.ellipsoid,.cylinder].contains($0):($0 != .shell || p.kind == .shell)},id:\.self){Text($0.rawValue).tag($0)}}.font(.system(size:11))
     if p.kind == .plane {
       vector("Plane position",p,\.planePoint)
       vector("Plane normal",p,\.planeNormal,unit:"")
@@ -107,12 +111,15 @@ struct AssemblyControls:View {
       }.font(.system(size:10)).buttonStyle(.plain).foregroundStyle(Palette.muted)
       Text("Paint directly on the surface. The boundary extends through the solid as a curved cut. Smaller spacing gives a finer seam.").font(.system(size:10)).foregroundStyle(Palette.muted)
     }else if p.kind != .shell {
-      vector("Cutter center",p,\.center);vector("Cutter size",p,\.size);vector("Cutter rotation",p,\.rotation,unit:"°")
+      vector("Cutter center",p,\.center)
+      if state.editingTool != .shapeCut {CutterSizeControls(part:p)}
+      vector("Cutter rotation",p,\.rotation,unit:"°")
       Button("Place cutter on surface"){state.assemblyPickTarget=false;state.tool = .editPick}.buttonStyle(QuietButton())
       Text("The highlighted volume becomes a separate part. Adjust the shape before Preview.").font(.system(size:10)).foregroundStyle(Palette.muted)
     }
     if p.kind != .paint && p.kind != .shell {
-      Picker("Cutter axes",selection:$state.planeGizmoMode){Text("Move").tag(TransformGizmoMode.move);Text("Rotate").tag(TransformGizmoMode.rotate)}.pickerStyle(.segmented)
+      if p.kind == .plane {Picker("Cutter axes",selection:$state.planeGizmoMode){Text("Move").tag(TransformGizmoMode.move);Text("Rotate").tag(TransformGizmoMode.rotate)}.pickerStyle(.segmented)}
+      else if state.editingTool != .shapeCut {CutterModeControls()}
     }
     if p.kind != .shell {
       if !p.pins && !p.warning.isEmpty {Text(p.warning).font(.system(size:10)).foregroundStyle(.orange)}
@@ -122,7 +129,7 @@ struct AssemblyControls:View {
         NumberEntry(label:"Width",value:binding(p,\.pinWidth),unit:"mm")
         NumberEntry(label:"Length",value:binding(p,\.pinLength),unit:"mm")
         NumberEntry(label:"Clearance",value:binding(p,\.pinClearance),unit:"mm")
-        Stepper("Up to \(p.pinCount) pins",value:binding(p,\.pinCount),in:1...6).font(.system(size:11))
+        Stepper(state.editingTool == .shapeCut ? "Up to \(p.pinCount) pins per joint":"Up to \(p.pinCount) pins",value:binding(p,\.pinCount),in:1...6).font(.system(size:11))
         NumberEntry(label:"Spacing",value:binding(p,\.pinSpacing),unit:"mm")
         Toggle("Reduce size to fit narrow joints",isOn:binding(p,\.autoSize)).font(.system(size:11))
         Toggle("Automatically refit on Preview",isOn:binding(p,\.automaticPins)).font(.system(size:11))

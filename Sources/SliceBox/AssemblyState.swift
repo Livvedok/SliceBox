@@ -6,11 +6,12 @@ import SwiftUI
 extension AppState {
   var assemblyPart:AssemblyPart? {model?.assemblyPlan?.parts.first{$0.id==assemblySelectedPart}}
   func mutateAssembly(modelID:UUID,partID:UUID?,context:UUID,checkpoint shouldCheckpoint:Bool=true,_ body:(inout AssemblyPlan)->Void) {
-    guard !busy,editingTool == .assembly,editingContextID==context,selected==modelID,
+    guard !busy,[.assembly,.shapeCut].contains(editingTool),editingContextID==context,selected==modelID,
       let i=selectedIndex,var plan=project.models[i].assemblyPlan,
       partID==nil || plan.parts.contains(where:{$0.id==partID}) else {return}
     if shouldCheckpoint {checkpoint()}
     body(&plan);plan.revision+=1
+    if editingTool == .shapeCut {for j in plan.parts.indices {plan.parts[j].keysStale=true}}
     project.models[i].assemblyPlan=plan;editOptionsRevision+=1;changed()
     editingGuideRevision+=1;updateAssemblySection()
   }
@@ -47,6 +48,7 @@ extension AppState {
     var p=AssemblyPart(name:"Part \(label)",label:label);p.kind=kind;p.center=b.center;p.size=max(b.size*0.35,V3(repeating:1))
     p.planePoint=b.center;p.regionSeed=b.center;p.partSeed=b.center
     if kind == .paint {p.pins=false}
+    if editingTool == .shapeCut {var direction=V3.zero;direction[(label-1)%3]=1;p.center=b.center+direction*b.size*0.35;p.size=max(b.size*0.5,V3(repeating:1));p.name="\(kind == .ellipsoid ? "Sphere" : kind == .box ? "Box" : kind == .cylinder ? "Cylinder" : "Plane") \(label)";p.wholePlane=true}
     plan.parts.append(p);plan.revision+=1
     project.models[i].assemblyPlan=plan;assemblySelectedPart=p.id;changed()
     tool=kind == .paint ? .editPaint:.select
@@ -69,10 +71,12 @@ extension AppState {
   }
   func refreshAssemblyPins() {
     guard let model,let part=assemblyPart,let plan=model.assemblyPlan,!busy else{return}
+    let combined=editingTool == .shapeCut
     let context=editingContextID,revision=plan.revision,step=editOptions.precision,flag=begin("Fitting assembly pins")
     Task {
       do {
         let fitted=try await Task.detached(priority:.userInitiated){
+          if combined {return try ShapeCutLayout(model:model,flag:flag).refreshed(part.id,flag:flag)}
           // Respect earlier cuts when fitting the selected joint.
           var remaining=try NativeSolid(model.mesh)
           for p in plan.parts where p.enabled {
@@ -91,13 +95,13 @@ extension AppState {
   }
   func updateAssemblySection() {
     assemblySectionTask?.cancel();assemblySectionFlag.cancel();assemblySection=nil
-    guard editingTool == .assembly,let model,let part=assemblyPart,part.kind == .plane else{return}
+    guard [.assembly,.shapeCut].contains(editingTool),let model,let part=assemblyPart,part.kind == .plane else{return}
     let revision=model.assemblyPlan?.revision,flag=CancellationFlag();assemblySectionFlag=flag
     assemblySectionTask=Task {
       do {
         try await Task.sleep(nanoseconds:80_000_000)
         let section=try await Task.detached(priority:.userInitiated){try PlaneSection.build(mesh:model.mesh,point:part.planePoint,normal:part.planeNormal,flag:flag)}.value
-        guard !flag.cancelled,editingTool == .assembly,self.model?.id==model.id,self.model?.assemblyPlan?.revision==revision,assemblySelectedPart==part.id else{return}
+        guard !flag.cancelled,[.assembly,.shapeCut].contains(editingTool),self.model?.id==model.id,self.model?.assemblyPlan?.revision==revision,assemblySelectedPart==part.id else{return}
         assemblySection=section
       }catch{}
     }

@@ -44,6 +44,7 @@ struct ModelEditingInspector: View {
           EditingSection(title: "Settings") {
             Group {
               switch state.editingTool {
+              case .shapeCut: ShapeCutControls()
               case .assembly: AssemblyControls()
               case .repair: MeshRepairControls()
               case .hollow: hollow

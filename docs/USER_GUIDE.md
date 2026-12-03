@@ -8,6 +8,20 @@ The interface currently uses English labels. Russian instructions below retain t
 
 Use **Import STL** for binary or ASCII STL files. Select a model in the list or viewport; Command-click extends model selection. Use the wheel/pinch to zoom, right-drag or Left Shift + left-drag to orbit, and F to frame the selection. Model handles and numeric fields control position/rotation. Camera movement remains available during editing.
 
+### Move the camera pivot
+
+Hold Space and move two fingers on the trackpad, or drag with the middle mouse button. This pans the scene by moving the camera and orbit target together. Orbit and zoom keep the moved pivot; a yellow marker shows it. Press F or select different geometry to return to a selection-based pivot. Space takes priority over painting or cutting; releasing it restores normal gestures.
+
+### Cut with shapes
+
+Choose **Shape cut** under **Separate**. Add a **Sphere**, **Box**, or **Cylinder**; a sphere can be stretched into an ellipsoid and a box into a rectangular prism. Planes can be added to the same plan. Select a cutter card or click its translucent volume in the viewport. Other enabled cutters remain visible with their own colors.
+
+Choose **Move**, **Rotate**, or **Resize**. In Resize, colored face handles control the local X/Y/Z axes; white corner handles scale all dimensions together. **Linked** makes a face drag or numeric size change proportional; **Independent** changes only that axis. While already dragging a resize handle, holding Shift temporarily makes it proportional. Dimensions resize about the cutter center. Numerical sizes are displayed in world millimetres, including the model scale.
+
+Move cutters across the outer surface to create accessible assembly parts. Preview partitions every cutter first; overlapping volumes create separate intersection pieces. Key pins are then fitted to the actual final mating pairs, with material coverage and socket collision checks. Each cutter has its own key settings and maximum count per mating joint. Every retained joint must fit at least one automatic key when pins are enabled. Finish positions/sizes before **Fit / refresh pins**. Manual keys are checked against the same final plan. Preview and Apply remain one operation; one Undo restores the original model.
+
+Shape cutters use the saved assembly-plan data. Painted regions and shell proposals remain available through Assembly builder; disable them to use a shape/plane plan. Cutting does not require automatic part detection.
+
 ### Cut one area or use several planes
 
 Open **Plane cut** and place/rotate the plane with its axis controls. **Whole model** affects all intersected geometry. **One area** lets you pick a closed section in the viewport or its Area chip: the selected contour is yellow and unselected contours remain joined.
@@ -43,6 +57,20 @@ Save `.slicebox` to retain model geometry, transforms, painted regions and assem
 ### Импорт и осмотр
 
 Нажмите **Import STL** для бинарного или текстового STL. Выбирайте модель в списке или сцене; Command + щелчок добавляет модель к выделению. Колесо/жест трекпада меняет масштаб, правая кнопка с перетаскиванием или левый Shift + левая кнопка вращает камеру, F показывает выделенное целиком. Положение и поворот задаются манипуляторами и числовыми полями. Камера доступна и при редактировании.
+
+### Перенос центра вращения камеры
+
+Удерживайте Space и перемещайте два пальца по трекпаду либо перетаскивайте средней кнопкой мыши. Камера и центр вращения перемещаются вместе. Вращение и масштабирование сохраняют новый центр; он отмечен жёлтой меткой. F или новое выделение возвращает центр к выбранной геометрии. Space имеет приоритет над рисованием и разрезанием.
+
+### Разрезы объёмными фигурами
+
+В разделе **Separate** выберите **Shape cut**, добавьте **Sphere**, **Box** или **Cylinder**. Сферу можно вытянуть в эллипсоид, куб — в прямоугольный бокс. Плоскости добавляются в тот же план. Выбирайте резак карточкой или щелчком по полупрозрачному объёму; остальные включённые резаки видны своими цветами.
+
+Включите **Move**, **Rotate** или **Resize**. Цветные ручки граней меняют локальные X/Y/Z, белые углы масштабируют все размеры. **Linked** сохраняет пропорции при перетаскивании грани и числовой правке; **Independent** меняет одну ось. Если во время уже начатого перетаскивания зажать Shift, размер изменяется пропорционально. Изменение происходит относительно центра резака. Числовые размеры показаны в мировых миллиметрах с учётом масштаба модели.
+
+Для доступной сборки выводите резаки через внешнюю поверхность модели. Предпросмотр сначала разбивает модель всеми резаками; пересечения объёмов становятся отдельными деталями. Затем штифты рассчитываются по итоговым сопрягаемым деталям с проверкой материала и пересечения гнёзд. У каждого резака свои настройки и максимум штифтов на одно соединение. При включённых автоматических штифтах хотя бы один должен помещаться на каждом итоговом соединении. Сначала закончите положение и размеры, затем используйте **Fit / refresh pins**. Ручные штифты проверяются по тому же общему плану. Применение — одна операция с одной отменой.
+
+Резаки сохраняются в данных плана сборки. Окрашенные области и готовые оболочки доступны в Assembly builder; отключите их для плана объёмных и плоских разрезов. Автоопределение деталей для Shape cut не требуется.
 
 ### Одна область и несколько плоскостей
 

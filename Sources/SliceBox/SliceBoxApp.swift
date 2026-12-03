@@ -15,6 +15,13 @@ import SwiftUI
   @NSApplicationDelegateAdaptor(SliceBoxAppDelegate.self) private var delegate
   @StateObject private var state = AppState()
   init() {
+    if CommandLine.arguments.contains("--shape-cut-test") {
+      do {
+        try ShapeCutTests.geometry {model in
+          let result=try ShapeCutEngine.run(model:model,options:EditOptions(),flag:CancellationFlag());for mesh in result.meshes {try MeshAudit.checked(mesh)};return result}
+        try ShapeCutTests.interactions();exit(0)
+      }catch{fputs("FAIL: \(error)\n",stderr);exit(1)}
+    }
     if CommandLine.arguments.contains("--multi-plane-key-test") {
       do {
         try MultiPlaneKeyTests.geometry { model,steps in
@@ -38,6 +45,7 @@ import SwiftUI
         try LocalPlaneCutTests.stateChecks()
         try Editor070Tests.stateChecks()
         try MultiPlaneKeyTests.stateChecks()
+        try ShapeCutTests.interactions()
         try MeshRepairTests.stateChecks()
         try AssemblyTests.stateChecks()
         try AssemblySensitivityTests.stateChecks()

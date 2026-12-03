@@ -56,7 +56,7 @@ struct AssemblyPlan:Codable,Equatable,Sendable {
       labels.count<=sourceFaces,labels.keys.allSatisfy({(0..<sourceFaces).contains($0)}) else {throw SliceBoxError.message("This assembly plan does not match the model geometry. Detect parts again.")}
     let allowed=Set(parts.map(\.label)).union([0])
     guard labels.values.allSatisfy({allowed.contains($0)}),strokes.allSatisfy({allowed.contains($0.label) && $0.radius.isFinite && $0.radius>0 && $0.radius<10000}),parts.allSatisfy({p in
-      p.label>0 && p.name.count<=120 && p.pinCount>=1 && p.pinCount<=6 && p.keys.count<=6 &&
+      p.label>0 && p.name.count<=120 && p.pinCount>=1 && p.pinCount<=6 && p.keys.count<=100 &&
       [p.pinWidth,p.pinLength,p.pinClearance,p.pinSpacing,p.paintOffset].allSatisfy{$0.isFinite} &&
       p.pinWidth>=0.3 && p.pinWidth<=30 && p.pinLength>=0.3 && p.pinLength<=40 && p.pinClearance>=0 && p.pinClearance<=2 && p.pinSpacing>=0 &&
       [p.planePoint,p.planeNormal,p.regionSeed,p.partSeed,p.center,p.rotation,p.size].allSatisfy(Self.finite) && simd_reduce_min(p.size)>0.01 && length(p.planeNormal)>1e-8 &&

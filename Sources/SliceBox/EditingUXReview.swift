@@ -134,7 +134,79 @@ import SwiftUI
     state.editingPreview=try ModelEditing.runCutPlan(model:loop,steps:state.cutPlanSnapshots,flag:CancellationFlag())
     state.editingPreviewMode = .separated;state.previewSeparation=12
     settle();viewport(host)?.focusSelection(allPreview:true);try save("30-joint-dependent-keyed-parts")
+    let box=ShapeCutTests.part(.box,center:V3(20,0,0),size:V3(40,60,60))
+    var sphere=ShapeCutTests.part(.ellipsoid,2,center:V3(-6,0,0),size:V3(24,18,22));sphere.rotation=V3(15,20,30)
+    var shaped=ShapeCutTests.fixture([box,sphere]);shaped.name="Shape cutters.stl"
+    state.editingPreview=nil;state.project.models=[shaped];state.selected=shaped.id;state.chooseEditingTool(.shapeCut)
+    state.assemblySelectedPart=sphere.id;state.cutterHandleMode = .resize;state.cutterKeepProportions=false
+    settle();viewport(host)?.focusSelection();try save("31-shape-cut-resize-handles")
+    guard let view=viewport(host),let world=view.scene?.rootNode.childNode(withName:"world",recursively:false),
+      let guides=world.childNode(withName:"editing-guides",recursively:false) ?? world.childNode(withName:"edit-guides",recursively:false) else {
+      throw SliceBoxError.message("Missing shape-cut guide root")
+    }
+    let nodes=guides.childNodes.filter{($0.name ?? "").hasPrefix("cutter-resize:0:1:")}
+    guard let handle=nodes.first else{throw SliceBoxError.message("Missing resize face handle")}
+    let point=handle.position,screen=view.projectPoint(view.worldPoint(V3(Double(point.x),Double(point.y),Double(point.z))))
+    let local=NSPoint(x:CGFloat(screen.x),y:CGFloat(screen.y)),location=view.convert(local,to:nil)
+    func mouse(_ type:NSEvent.EventType,_ p:NSPoint,_ modifiers:NSEvent.ModifierFlags=[])->NSEvent {
+      NSEvent.mouseEvent(with:type,location:p,modifierFlags:modifiers,timestamp:0,windowNumber:window.windowNumber,context:nil,eventNumber:0,clickCount:1,pressure:type == .leftMouseUp ? 0:1)!
+    }
+    let beforeSize=state.assemblyPart!.size
+    view.mouseDown(with:mouse(.leftMouseDown,location))
+    try EngineTests.check(view.cutterResizeDrag != nil,"Native viewport picks the visible face resize handle")
+    view.mouseDragged(with:mouse(.leftMouseDragged,NSPoint(x:location.x+18,y:location.y)))
+    view.mouseUp(with:mouse(.leftMouseUp,NSPoint(x:location.x+18,y:location.y)))
+    let afterSize=state.assemblyPart!.size
+    try EngineTests.check(abs(afterSize.x-beforeSize.x)>0.01 && afterSize.y==beforeSize.y && afterSize.z==beforeSize.z,"Dragging the native X face handle resizes only X when unlinked")
+    state.undo();state.selected=shaped.id;state.assemblySelectedPart=sphere.id;state.cutterHandleMode = .resize;settle()
+    try EngineTests.check(state.assemblyPart?.size==beforeSize,"One Undo restores an entire native cutter resize drag")
+    // Test the actual Shift modifier path while a native resize is in flight.
+    view.refreshEditingGuides()
+    guard let fresh=view.scene?.rootNode.childNode(withName:"cutter-resize:0:1:\(shaped.id):\(state.editingContextID):\(sphere.id)",recursively:true) else{throw SliceBoxError.message("Missing resized face handle")}
+    let q=fresh.position,projected=view.projectPoint(view.worldPoint(V3(Double(q.x),Double(q.y),Double(q.z))))
+    let origin=view.convert(NSPoint(x:CGFloat(projected.x),y:CGFloat(projected.y)),to:nil),shift=NSEvent.ModifierFlags(rawValue:0x20002)
+    view.mouseDown(with:mouse(.leftMouseDown,origin))
+    let flags=NSEvent.keyEvent(with:.flagsChanged,location:origin,modifierFlags:shift,timestamp:0,windowNumber:window.windowNumber,context:nil,characters:"",charactersIgnoringModifiers:"",isARepeat:false,keyCode:56)!
+    view.flagsChanged(with:flags)
+    try EngineTests.check(view.cutterResizeDrag != nil,"Holding Shift during a resize keeps the active handle instead of starting orbit")
+    view.mouseDragged(with:mouse(.leftMouseDragged,NSPoint(x:origin.x+18,y:origin.y),shift))
+    view.mouseUp(with:mouse(.leftMouseUp,NSPoint(x:origin.x+18,y:origin.y),shift))
+    let uniform=state.assemblyPart!.size/beforeSize
+    try EngineTests.check(abs(uniform.x-1)>0.001 && abs(uniform.x-uniform.y)<0.000001 && abs(uniform.x-uniform.z)<0.000001,"Shift plus the native face drag resizes proportionally")
+    state.undo();state.selected=shaped.id;state.assemblySelectedPart=sphere.id;state.cutterHandleMode = .resize;settle()
+    // Corner handles remain uniform even while independent-axis mode is active.
+    view.refreshEditingGuides()
+    let centerPoint=view.projectPoint(view.worldPoint(state.model!.transform.apply(state.assemblyPart!.center)))
+    var corner:SCNNode?,greatest:Float = -1
+    view.scene!.rootNode.enumerateChildNodes {node,_ in
+      if (node.name ?? "").hasPrefix("cutter-resize:3:") {
+        let p=node.position,q=view.projectPoint(view.worldPoint(V3(Double(p.x),Double(p.y),Double(p.z))))
+        let d=(q.x-centerPoint.x)*(q.x-centerPoint.x)+(q.y-centerPoint.y)*(q.y-centerPoint.y)
+        if Float(d)>greatest {greatest=Float(d);corner=node}
+      }
+    }
+    guard let corner else{throw SliceBoxError.message("Missing uniform resize corner")}
+    let cp=corner.position,cq=view.projectPoint(view.worldPoint(V3(Double(cp.x),Double(cp.y),Double(cp.z))))
+    let cLocal=NSPoint(x:CGFloat(cq.x),y:CGFloat(cq.y)),cOrigin=view.convert(cLocal,to:nil)
+    let radial=SIMD2<Double>(Double(cq.x-centerPoint.x),Double(cq.y-centerPoint.y)),direction=simd_normalize(radial)*18
+    let cEnd=NSPoint(x:cOrigin.x+CGFloat(direction.x),y:cOrigin.y+CGFloat(direction.y))
+    view.mouseDown(with:mouse(.leftMouseDown,cOrigin))
+    try EngineTests.check(view.cutterResizeDrag?.axis==3,"Native viewport picks a uniform corner handle")
+    view.mouseDragged(with:mouse(.leftMouseDragged,cEnd));view.mouseUp(with:mouse(.leftMouseUp,cEnd))
+    let cornerScale=state.assemblyPart!.size/beforeSize
+    try EngineTests.check(cornerScale.x>1 && abs(cornerScale.x-cornerScale.y)<0.000001 && abs(cornerScale.x-cornerScale.z)<0.000001,"Dragging a white corner uniformly scales every dimension")
+    state.undo();state.selected=shaped.id;state.assemblySelectedPart=sphere.id;state.cutterHandleMode = .resize;settle()
+    state.cutterKeepProportions=true;state.resizeCutter(sphere.id,axis:1,value:14)
+    settle();try save("32-shaped-cutter-linked-dimensions")
+    for p in state.model!.assemblyPlan!.parts {state.assemblySelectedPart=p.id;state.refreshAssemblyPins();let start=Date();while state.busy && Date().timeIntervalSince(start)<20 {settle()};if let error=state.error {throw SliceBoxError.message(error)}}
+    state.editingPreview=try ShapeCutEngine.run(model:state.model!,options:state.editOptions,flag:CancellationFlag())
+    state.editingPreviewMode = .separated;state.previewSeparation=12
+    settle();view.focusSelection(allPreview:true);try save("33-shape-plan-keyed-results")
+    let orientation=view.pointOfView!.simdOrientation
+    view.panCamera(dx:65,dy:25);view.zoomCamera(0.1);view.updateOrbitPivot()
+    try EngineTests.check(view.pointOfView!.simdOrientation==orientation && length(view.cameraPanOffset)>0,"Native view preserves pan pivot and orientation through zoom")
+    try save("34-panned-camera-pivot")
     window.orderOut(nil)
-    print("PASS: thirty native SwiftUI/SceneKit review states rendered")
+    print("PASS: thirty-four native SwiftUI/SceneKit review states and real cutter resize interaction verified")
   }
 }

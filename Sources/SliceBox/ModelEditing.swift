@@ -16,6 +16,7 @@ enum ModelEditTool: String, CaseIterable, Identifiable {
   case mirror = "Mirror"
   case split = "Split"
   case cut = "Plane cut"
+  case shapeCut = "Shape cut"
   case freeCut = "Free cut"
   case boolean = "Boolean"
   case label = "Label"
@@ -348,6 +349,7 @@ enum ModelEditing {
     }
     let mesh = primary.world
     if tool == .repair {return try MeshRepair.run(models:models,options:o,flag:flag)}
+    if tool == .shapeCut {return try ShapeCutEngine.run(model:primary,options:o,flag:flag)}
     if tool == .assembly {return try AssemblyEngine.run(model:primary,options:o,flag:flag)}
     let b = mesh.bounds
     guard !flag.cancelled else { throw CancellationError() }
@@ -362,7 +364,7 @@ enum ModelEditing {
     }
     switch tool {
     case .repair: break // Handled before normal solid construction.
-    case .assembly: break
+    case .assembly,.shapeCut: break
     case .mirror:
       guard (0...2).contains(o.axis) else { throw SliceBoxError.message("Choose a mirror axis.") }
       let center = b.center

@@ -32,7 +32,7 @@ extension AppState {
     }
   }
   func chooseEditingTool(_ value: ModelEditTool) {
-    cutPlanes=[];activeCutPlane=0;singleCutPlaneID=UUID()
+    cutPlanes=[];activeCutPlane=0;singleCutPlaneID=UUID();cutterResizeMode=false
     editingContextID = UUID()
     editingTool = value
     editingPreview = nil
@@ -59,7 +59,7 @@ extension AppState {
     }
     if value == .freeCut { options.normal = V3(0, 1, 0); tool = .editSketch }
     if value == .part { tool = .editPaint }
-    if value == .assembly {assemblySelectedPart=model.assemblyPlan?.parts.first?.id;if let settings=model.assemblyPlan?.detectionOptions{assemblyDetectionOptions=settings};updateAssemblySection()}
+    if value == .assembly || value == .shapeCut {assemblySelectedPart=model.assemblyPlan?.parts.first?.id;if let settings=model.assemblyPlan?.detectionOptions{assemblyDetectionOptions=settings};updateAssemblySection()}
     editOptions = options
     status = "\(value.rawValue) · Set up the tool, then preview your changes."
   }
@@ -217,7 +217,7 @@ extension AppState {
       : "Placed \(options.keys.count) of up to \(options.connectorCount) pins. Drag a key to refine its position."
   }
   func editingPick(id: UUID, face: Int, point: V3, viewDirection: V3) {
-    if editingTool == .assembly {assemblySurfacePick(id:id,face:face,point:point);return}
+    if editingTool == .assembly || editingTool == .shapeCut {assemblySurfacePick(id:id,face:face,point:point);return}
     guard let index = project.models.firstIndex(where: { $0.id == id }), face >= 0,
       face < project.models[index].mesh.triangles.count
     else { return }

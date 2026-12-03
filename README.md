@@ -12,7 +12,7 @@ Here, “slicing” means cutting a model into printable parts. SliceBox does no
 
 ## Download the app
 
-[**Download SliceBox 0.9.2 for macOS**](https://github.com/Livvedok/SliceBox/releases/download/v0.9.2/SliceBox-0.9.2-macOS-universal.zip) · [Release notes and SHA-256 checksum](https://github.com/Livvedok/SliceBox/releases/latest)
+[**Download SliceBox 0.10.0 for macOS**](https://github.com/Livvedok/SliceBox/releases/download/v0.10.0/SliceBox-0.10.0-macOS-universal.zip) · [Release notes and SHA-256 checksum](https://github.com/Livvedok/SliceBox/releases/latest)
 
 Unzip the archive, move `SliceBox.app` to Applications, and open it. One download supports Apple Silicon and Intel on macOS 14+. No compilation or extra runtime setup is needed. This build is ad-hoc signed, not Apple-notarized; macOS may require explicit approval in Privacy & Security before its first launch.
 
@@ -50,14 +50,16 @@ Save work as `.slicebox` projects. Older `.printbox` projects remain readable. A
 | --- | --- |
 | Zoom | Mouse wheel or trackpad pinch |
 | Orbit | Right-drag or Left Shift + left-drag; Shift + two-finger scroll |
+| Pan / move orbit pivot | Middle-mouse drag, or hold Space and scroll with two fingers on the trackpad |
 | Frame selection | **F** or the focus button |
 | Select several models | Command-click |
 | Move / rotate a selected model or plane | Axis handles or numeric fields |
 
-Camera controls remain available while editing. Orbit follows the selected geometry; changing preview separation preserves the viewing direction.
+Camera controls remain available while editing. Orbit starts at the selected geometry; panning moves the camera and orbit pivot together. A yellow marker shows the moved pivot. Press F to reset it to the selection. Changing preview separation preserves the viewing direction.
 
 ## Features
 
+- **Shape cut:** boxes/cubes, spheres/ellipsoids, cylinders, and planes in one cut plan. Move/rotate cutters, resize with colored face and white corner handles, and link or independently edit X/Y/Z dimensions. Keys use the final mating pieces, including overlapping cuts.
 - Single and multi-plane cuts with separate contour scopes and one Apply/Undo operation.
 - Key pins and sockets with round, square, hexagonal, tapered, frustum, and trapezoid profiles; editable size, clearance, orientation, and per-key overrides.
 - Keys fitted against the complete multi-plane result, with cross-plane socket collision checks.
