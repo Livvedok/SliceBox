@@ -2,6 +2,14 @@
 
 Selected changes in the current model-editor line. This is not a complete history of the earlier printing prototype.
 
+## 0.13.0
+
+- Free cuts now use exact extruded paths instead of sampled volumes; closed paths keep their cut highlights and large bounds no longer hit a sampling-grid limit.
+- Added a lightweight cutting curtain while adding path points, including a draft plane after the first anchor; Close path is idempotent.
+- Large-model part detection uses a temporary simplified mesh for search, maps contours and display labels back to the original, and leaves final cut/pin validation to the original geometry.
+- Added an unpainted assembly-display fast path, memory-mapped STL reads, and removed fixed STL/project byte and two-million-face limits. Native address-range and geometry validation remain.
+- Added closed-path/large-bounds geometry regressions, native curtain checks and large-import/detection responsiveness diagnostics.
+
 ## 0.12.0
 
 - Added live numbered cut surfaces for active solid cutters and open free-cut paths with two or more anchors.

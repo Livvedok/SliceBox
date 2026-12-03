@@ -8,6 +8,7 @@ typedef void* PBMesh;
 typedef double (*PBSDF)(double, double, double, void*);
 typedef int (*PBCancel)(void*);
 PBMesh pb_mesh(const double* triangles, int triangleCount);
+PBMesh pb_simplify(PBMesh mesh,double tolerance);
 void pb_free(PBMesh mesh);
 const char* pb_error(void);
 int pb_triangle_count(PBMesh mesh);

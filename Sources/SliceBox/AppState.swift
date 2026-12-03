@@ -280,9 +280,10 @@ enum CameraPreset: String, CaseIterable {
           try urls.map { url -> EditorModel in
             if flag.cancelled { throw CancellationError() }
             return EditorModel(
-              name: url.deletingPathExtension().lastPathComponent, mesh: try STL.read(url))
+              name: url.deletingPathExtension().lastPathComponent, mesh: try STL.read(url,flag:flag))
           }
         }.value
+        if flag.cancelled{throw CancellationError()}
         checkpoint()
             project.models += models
         selected = models.last?.id
@@ -352,7 +353,6 @@ enum CameraPreset: String, CaseIterable {
       encoder.outputFormatting = [.sortedKeys]
       try Self.validate(project)
       let data=try encoder.encode(project)
-      guard data.count<300_000_000 else {throw SliceBoxError.message("Project is too large. Export the parts as STLs instead.")}
       try data.write(to:url,options:.atomic)
       projectURL = url
       hasChanges = false
@@ -373,8 +373,7 @@ enum CameraPreset: String, CaseIterable {
     panel.allowedContentTypes = ["slicebox", "printbox"].compactMap { UTType(filenameExtension: $0) } + [.json]
     guard panel.runModal() == .OK, let url = panel.url else { return }
     do {
-      let d = try Data(contentsOf: url)
-      guard d.count < 300_000_000 else { throw SliceBoxError.message("Project file is too large.") }
+      let d = try Data(contentsOf:url,options:.mappedIfSafe)
       let p = try JSONDecoder().decode(ProjectFile.self, from: d)
       try Self.validate(p)
       checkpoint()
@@ -390,14 +389,15 @@ enum CameraPreset: String, CaseIterable {
   }
   static func validate(_ p: ProjectFile) throws {
     guard (1...2).contains(p.version) else { throw SliceBoxError.message("Unsupported project version.") }
-    guard p.models.count <= 512, p.models.reduce(0, { $0 + $1.mesh.triangles.count }) <= 2_000_000
-    else { throw SliceBoxError.message("Project exceeds mesh limits.") }
+    guard p.models.count <= 512
+    else { throw SliceBoxError.message("Project has too many objects.") }
     for m in p.models {
       if let plan=m.assemblyPlan {try plan.validate(mesh:m.mesh)}
       let t = m.transform
-      let vs=[t.position,t.rotation]+m.mesh.triangles.flatMap(\.vertices)
+      let vs=[t.position,t.rotation]
       guard t.scale.isFinite,t.scale>0,t.scale<=1000,!m.mesh.triangles.isEmpty,
-        vs.allSatisfy({ $0.x.isFinite && $0.y.isFinite && $0.z.isFinite && simd_reduce_max(abs($0))<1e7 })
+        vs.allSatisfy({ $0.x.isFinite && $0.y.isFinite && $0.z.isFinite && simd_reduce_max(abs($0))<1e7 }),
+        m.mesh.triangles.allSatisfy({triangle in triangle.vertices.allSatisfy{AssemblyPlan.finite($0)}})
       else { throw SliceBoxError.message("Invalid geometry in project.") }
       if let groups = m.mesh.shellGroups {
         guard groups.count <= m.mesh.triangles.count,

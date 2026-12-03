@@ -30,51 +30,46 @@ extension ModelEditing {
   }
 
   static func freeCutMask(model:EditorModel,options o:EditOptions,flag:CancellationFlag)throws ->NativeSolid {
-          guard o.path.count >= 2 else {
-            throw SliceBoxError.message("Draw at least two free-cut anchors across the model.")
-          }
-          let (point,normal)=plane(for:model,options:o)
-          let (u, v, _) = basis(normal)
-          let path = o.path.map { SIMD2(simd_dot($0 - point, u), simd_dot($0 - point, v)) }
-          guard zip(path, path.dropFirst()).allSatisfy({ simd_length($1 - $0) > 0.01 }) else {
-            throw SliceBoxError.message("Free-cut anchors must be distinct.")
-          }
-          let closed = simd_length(path.last! - path[0]) < 0.001 && path.count >= 4
-          var extended = path
-          if !closed {
-            extended[0] -= simd_normalize(path[1] - path[0]) * 10000
-            extended[extended.count - 1] +=
-              simd_normalize(path.last! - path[path.count - 2]) * 10000
-          }
-          return try field(
-            bounds: padded(model.world.bounds, o.precision * 2), step: o.precision, flag: flag
-          ) { p in
-            let q = SIMD2(simd_dot(p - point, u), simd_dot(p - point, v))
-            var nearest = Double.infinity
-            var sign = 1.0
-            for i in 0..<extended.count - 1 {
-              let d = extended[i + 1] - extended[i]
-              let r = q - extended[i]
-              let t = max(0, min(1, simd_dot(r, d) / simd_dot(d, d)))
-              let dist = simd_length(r - d * t)
-              if dist < nearest {
-                nearest = dist
-                sign = d.x * r.y - d.y * r.x >= 0 ? 1 : -1
-              }
-            }
-            if closed {
-              var inside = false
-              for i in 0..<path.count - 1 {
-                let a = path[i]
-                let b = path[i + 1]
-                if (a.y > q.y) != (b.y > q.y), q.x < (b.x - a.x) * (q.y - a.y) / (b.y - a.y) + a.x {
-                  inside.toggle()
-                }
-              }
-              sign = inside ? 1 : -1
-            }
-            return nearest * sign
-          }
-
+    if flag.cancelled{throw CancellationError()}
+    let (point,n)=plane(for:model,options:o),(u,v,_)=basis(n)
+    var path=[SIMD2<Double>]()
+    for p in o.path {
+      let q=SIMD2(simd_dot(p-point,u),simd_dot(p-point,v))
+      if path.last.map({simd_length($0-q)>0.00001}) ?? true {path.append(q)}
+    }
+    guard path.count>=2 else{throw SliceBoxError.message("Draw at least two distinct free-cut anchors.")}
+    let bounds=model.mesh.bounds
+    let vertices=(0..<8).map{i in model.transform.apply(V3(i&1==0 ? bounds.min.x:bounds.max.x,i&2==0 ? bounds.min.y:bounds.max.y,i&4==0 ? bounds.min.z:bounds.max.z))}
+    let margin=max(1,length(bounds.size)*abs(model.transform.scale)*0.05)
+    let projected=vertices.map{SIMD2(simd_dot($0-point,u),simd_dot($0-point,v))}+path
+    let lo=projected.reduce(SIMD2(repeating:Double.infinity),simd_min)-SIMD2(repeating:margin),hi=projected.reduce(SIMD2(repeating:-Double.infinity),simd_max)+SIMD2(repeating:margin)
+    let closed=path.count>=4 && simd_length(path[0]-path.last!)<0.001
+    var polygon=closed ? Array(path.dropLast()):path
+    if !closed {
+      func exit(_ p:SIMD2<Double>,_ d:SIMD2<Double>)->SIMD2<Double> {
+        var t=Double.infinity
+        for axis in 0..<2 where abs(d[axis])>1e-10 {let q=((d[axis]>0 ? hi[axis]:lo[axis])-p[axis])/d[axis];if q>=0 {t=min(t,q)}}
+        return p+d*t
+      }
+      let first=exit(path[0],-simd_normalize(path[1]-path[0])),last=exit(path.last!,simd_normalize(path.last!-path[path.count-2]))
+      polygon=[first]+path+[last]
+      let w=hi.x-lo.x,h=hi.y-lo.y,perimeter=2*(w+h)
+      func position(_ p:SIMD2<Double>)->Double {
+        if abs(p.y-lo.y)<0.00001{return p.x-lo.x}
+        if abs(p.x-hi.x)<0.00001{return w+p.y-lo.y}
+        if abs(p.y-hi.y)<0.00001{return w+h+hi.x-p.x}
+        return 2*w+h+hi.y-p.y
+      }
+      let start=position(last),end=position(first)+(position(first)<=start ? perimeter:0)
+      let stops:[(Double,SIMD2<Double>)]=[(0,lo),(w,SIMD2(hi.x,lo.y)),(w+h,hi),(2*w+h,SIMD2(lo.x,hi.y))]
+      for (t,p) in (stops+stops.map{($0.0+perimeter,$0.1)}).sorted(by:{$0.0<$1.0}) where t>start+0.000001 && t<end-0.000001 {polygon.append(p)}
+    }
+    var clean=[SIMD2<Double>]()
+    for p in polygon where clean.last.map({simd_length($0-p)>0.00001}) ?? true {clean.append(p)}
+    guard clean.count>=3,abs(PlaneSection.area(clean))>0.000001 else{throw SliceBoxError.message("The cutting path encloses no area. Move an anchor or extend the path.")}
+    let distances=vertices.map{simd_dot($0-point,n)},bottom=distances.min()!-margin,top=distances.max()!+margin
+    let mesh=try NativeSolid.extrude([clean],depth:top-bottom).mesh().map{point+u*$0.x+v*$0.y+n*($0.z+bottom)}
+    if flag.cancelled{throw CancellationError()}
+    return try NativeSolid(mesh)
   }
 }

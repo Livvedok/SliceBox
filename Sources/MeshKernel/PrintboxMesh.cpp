@@ -28,6 +28,10 @@ PBMesh pb_mesh(const double* t, int count) { TRY
   mesh.Merge(); return result(Manifold(mesh));
 CATCH }
 void pb_free(PBMesh mesh) { delete static_cast<Manifold*>(mesh); }
+PBMesh pb_simplify(PBMesh mesh,double tolerance) { TRY
+  if (!std::isfinite(tolerance) || tolerance<=0) throw std::runtime_error("Invalid simplification tolerance.");
+  return result(static_cast<Manifold*>(mesh)->Simplify(tolerance));
+CATCH }
 const char* pb_error() { return error.c_str(); }
 int pb_triangle_count(PBMesh mesh) { return int(static_cast<Manifold*>(mesh)->NumTri()); }
 double pb_volume(PBMesh mesh) { return static_cast<Manifold*>(mesh)->Volume(); }

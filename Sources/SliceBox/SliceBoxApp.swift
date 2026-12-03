@@ -16,6 +16,7 @@ import SwiftUI
   @NSApplicationDelegateAdaptor(SliceBoxAppDelegate.self) private var delegate
   @StateObject private var state = AppState()
   init() {
+    LargeModelRegressionTests.diagnosticsIfRequested()
     if CommandLine.arguments.contains("--cut-surface-test") {
       do {
         try CutSurfaceTests.geometry{tool,options,models in

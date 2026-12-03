@@ -81,6 +81,11 @@ extension ModelSceneView {
     guard let s = state, s.workflow == .edit, !s.busy,
       let world = scene?.rootNode.childNode(withName:"world",recursively:false) else { return }
     if spacePressed || leftShift(event.modifierFlags) { NSCursor.openHand.set(); return }
+    if s.editingTool == .freeCut,s.tool == .editSketch,s.editingPreview==nil,let model=s.model,let last=s.editOptions.path.last,
+      (s.editOptions.path.count<3 || length(last-s.editOptions.path[0])>0.001),let p=editingPlanePoint(event,point:s.editOptions.point,normal:viewingDirection) {
+      let overlay=SCNNode();overlay.name="hover-feedback";world.addChildNode(overlay)
+      drawFreeCutCurtain(overlay,model:model,options:s.editOptions,path:[last,p],draft:true)
+    }
     let hits = hitTest(convert(event.locationInWindow,from:nil),options:[.searchMode:SCNHitTestSearchMode.all.rawValue,.backFaceCulling:false])
     if let handle = hits.first(where: { ($0.node.name ?? "").hasPrefix("model-resize:") || ($0.node.name ?? "").hasPrefix("cutter-resize:") || ($0.node.name ?? "").hasPrefix("gizmo:") || ($0.node.name ?? "").hasPrefix("assembly-gizmo:") || ($0.node.name ?? "").hasPrefix("plane-gizmo:") || ($0.node.name ?? "").hasPrefix("edit-anchor:") || ($0.node.name ?? "").hasPrefix("edit-key:") || $0.node.name == "cut-origin" })?.node {
       hoveredHandle = handle

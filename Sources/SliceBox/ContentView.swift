@@ -145,7 +145,7 @@ struct AboutSheet: View {
   @Environment(\.dismiss) private var dismiss
   var body: some View {
     VStack(spacing:16) {
-      Text("SliceBox 0.12.0").font(.title)
+      Text("SliceBox 0.13.0").font(.title)
       Text("Local model editing, cutting and STL export.")
       Text("AGPL-3.0-or-later · Manifold / Clipper2\nSource and licenses are included in the app.").font(.caption).foregroundStyle(Palette.muted).multilineTextAlignment(.center)
       Button("Done") {dismiss()}.buttonStyle(MintButton())

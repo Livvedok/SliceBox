@@ -153,3 +153,12 @@ For focused scoped shape/free-cut coverage:
 ```sh
 dist/SliceBox.app/Contents/MacOS/SliceBox --cut-surface-test
 ```
+
+Large-model diagnostics (use an owned fixture or a user-authorized local model):
+
+```sh
+dist/SliceBox.app/Contents/MacOS/SliceBox --dense-detection-ui-test /absolute/path/model.stl
+dist/SliceBox.app/Contents/MacOS/SliceBox --large-import-test /absolute/path/large-fixture.stl
+```
+
+The first checks main-run-loop heartbeats, source preservation and cancellation. The second expects more than two million faces; use a synthetic model above 250,000,000 bytes to also verify the retired byte cutoff. Keep personal STL files and benchmark renders outside Git and release assets.

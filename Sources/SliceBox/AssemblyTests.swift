@@ -12,7 +12,13 @@ enum AssemblyTests {
       var settings=AssemblyDetectionOptions()
       if let j=CommandLine.arguments.firstIndex(of:"--assembly-sensitivity"),j+1<CommandLine.arguments.count,let value=Double(CommandLine.arguments[j+1]){settings.sensitivity=value}
       if CommandLine.arguments.contains("--assembly-legacy"){settings.method = .sections}
-      let start=Date(),plan=try AssemblyDetector.detect(mesh,options:settings,flag:CancellationFlag()),detected=Date().timeIntervalSince(start)
+      let start=Date()
+      let plan:AssemblyPlan
+      if let j=CommandLine.arguments.firstIndex(of:"--assembly-apply-plan"),j+1<CommandLine.arguments.count {
+        plan=try JSONDecoder().decode(AssemblyPlan.self,from:Data(contentsOf:URL(fileURLWithPath:CommandLine.arguments[j+1])))
+        try plan.validate(mesh:mesh)
+      }else{plan=try AssemblyDetector.detect(mesh,options:settings,flag:CancellationFlag())}
+      let detected=Date().timeIntervalSince(start)
       print("Assembly detection: \(mesh.triangles.count) faces, \(plan.parts.count) parts, \(detected) seconds");fflush(stdout)
       let folder:URL
       if let j=CommandLine.arguments.firstIndex(of:"--assembly-output"),j+1<CommandLine.arguments.count {folder=URL(fileURLWithPath:CommandLine.arguments[j+1])}
@@ -21,6 +27,7 @@ enum AssemblyTests {
       var model=EditorModel(name:url.lastPathComponent,mesh:mesh);model.assemblyPlan=plan
       try JSONEncoder().encode(plan).write(to:folder.appendingPathComponent("plan.json"))
       if CommandLine.arguments.contains("--assembly-fit-only") {
+        try JSONSerialization.data(withJSONObject:["sourceTriangles":mesh.triangles.count,"detectedParts":plan.parts.count,"detectionSeconds":detected,"originalPreserved":plan.sourceHash==AssemblyPlan.fingerprint(mesh)],options:[.prettyPrinted,.sortedKeys]).write(to:folder.appendingPathComponent("report.json"))
         try AssemblyDetectionReview.capture(model:model,result:EditingResult(meshes:[mesh],names:[model.name],consumed:[]),output:folder);exit(0)
       }
       guard !plan.parts.isEmpty else{throw SliceBoxError.message("No branches detected")}

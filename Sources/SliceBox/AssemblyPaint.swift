@@ -56,6 +56,11 @@ enum AssemblyPaint {
     func color(_ label:Int)->NSColor {
       palette[label] ?? .gray
     }
+    if plan.strokes.isEmpty {
+      faces=mesh.triangles;sourceFaces=Array(mesh.triangles.indices);colors.reserveCapacity(mesh.triangles.count*3)
+      for i in mesh.triangles.indices {let c=color(plan.labels[i] ?? 0);colors.append(c);colors.append(c);colors.append(c)}
+      return (mesh,sourceFaces,colors)
+    }
     func append(_ t:Triangle,index:Int,depth:Int) {
       if depth<6,edge(t)>target,faces.count+mesh.triangles.count<budget,grid.near(t) {
         for child in split(t){append(child,index:index,depth:depth+1)};return

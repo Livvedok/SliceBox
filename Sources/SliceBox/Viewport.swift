@@ -311,6 +311,7 @@ struct ModelViewport: NSViewRepresentable {
       }
     }
     if s.editingTool == .freeCut {
+      drawFreeCutCurtain(root,model:model,options:o,path:o.path)
       for (i,p) in o.path.enumerated(){marker(p,"\(i+1)","edit-anchor:\(i):\(o.pathGeneration):\(s.editingContextID)",color:o.selectedAnchor == i ? .white : .systemCyan)}
       for (a,b) in zip(o.path,o.path.dropFirst()) {root.addChildNode(SCNNode(geometry:geometry(.rod(from:a,to:b,r0:0.15,r1:0.15,sides:6),color:.systemCyan)))}
     }

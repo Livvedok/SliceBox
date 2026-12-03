@@ -62,7 +62,7 @@ Save `.slicebox` to retain model geometry, transforms, painted regions and assem
 
 ## Cut only the areas you choose
 
-Shape cut shows the active cutter's actual intersection surfaces in teal. Draw a cut shows these surfaces once an open path has at least two anchors, updating as you add or drag anchors. The path does not have to be closed.
+Shape cut shows the active cutter's actual intersection surfaces in teal. Draw a cut shows these surfaces once an open path has at least two anchors, updating as you add or drag anchors. The path does not have to be closed. A translucent cutting curtain appears while drawing, including a draft segment from the first anchor to the pointer. Closing a path retains the curtain and highlights its closed cutting wall. Free cuts use exact extrusions; the precision setting no longer controls their boundary.
 
 Choose **Cut areas → Choose areas**. Click numbered surfaces in the viewport or their **Area** buttons to toggle one or several. Yellow surfaces will be cut; gray surfaces remain connected. Selection is per cutter in a shape plan. **All areas** restores a full cut; **Clear area selection** deselects all areas. Preview requires at least one selected area. If moving a cutter changes or merges its areas, select them again before cutting.
 
@@ -127,3 +127,9 @@ Select a different cutter from the plan to adjust its own areas. Pins are fitted
 ### Проекты и дальнейшая печать
 
 `.slicebox` сохраняет геометрию, трансформации, окрашенные области и данные плана сборки. Старые `.printbox` также открываются. Неприменённый набор плоскостей не сохраняется: примените проверенный план перед закрытием. Затем откройте STL в обычном слайсере принтера, чтобы добавить поддержки, настроить слои/экспозиции и получить файл задания.
+
+## Large models
+
+STL imports and saved projects have no fixed file-byte or two-million-face cutoff. Available RAM and the native library's array address range still determine what can be processed. Invalid coordinates, malformed files and invalid editing results are still rejected.
+
+For models above 100,000 faces, Find parts searches a temporary simplified mesh and maps proposals to the original. The imported model is preserved at full resolution. Treat these as editable suggestions; Preview checks the cuts and fits pins on the original geometry. Detection can be cancelled while the camera/event loop remains available.

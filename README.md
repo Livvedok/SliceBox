@@ -12,7 +12,7 @@ Here, “slicing” means cutting a model into printable parts. SliceBox does no
 
 ## Download the app
 
-[**Download SliceBox 0.12.0 for macOS**](https://github.com/Livvedok/SliceBox/releases/download/v0.12.0/SliceBox-0.12.0-macOS-universal.zip) · [Release notes and SHA-256 checksum](https://github.com/Livvedok/SliceBox/releases/latest)
+[**Download SliceBox 0.13.0 for macOS**](https://github.com/Livvedok/SliceBox/releases/download/v0.13.0/SliceBox-0.13.0-macOS-universal.zip) · [Release notes and SHA-256 checksum](https://github.com/Livvedok/SliceBox/releases/latest)
 
 Unzip the archive, move `SliceBox.app` to Applications, and open it. One download supports Apple Silicon and Intel on macOS 14+. No compilation or extra runtime setup is needed. This build is ad-hoc signed, not Apple-notarized; macOS may require explicit approval in Privacy & Security before its first launch.
 

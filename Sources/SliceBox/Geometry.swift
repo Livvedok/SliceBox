@@ -258,22 +258,16 @@ enum SliceBoxError: LocalizedError {
 }
 
 enum STL {
-  static func read(_ url: URL, center: Bool = true) throws -> Mesh {
-    let size = (try url.resourceValues(forKeys: [.fileSizeKey])).fileSize ?? 0
-    guard size <= 250_000_000 else {
-      throw SliceBoxError.message("STL exceeds the 250 MB import limit. Simplify the mesh first.")
-    }
-    let data = try Data(contentsOf: url)
+  static func read(_ url: URL, center: Bool = true,flag:CancellationFlag?=nil) throws -> Mesh {
+    if flag?.cancelled==true{throw CancellationError()}
+    let data = try Data(contentsOf:url,options:.mappedIfSafe)
     var ts = [Triangle]()
     if data.count >= 84 {
       let n = Int(data.uint32(80))
       if n > 0 && 84 + n * 50 == data.count {
-        guard n <= 2_000_000 else {
-          throw SliceBoxError.message(
-            "Mesh exceeds two million triangles. Simplify it before importing.")
-        }
         ts.reserveCapacity(n)
         for i in 0..<n {
+          if i%4096==0,flag?.cancelled==true{throw CancellationError()}
           let p = 84 + i * 50 + 12
           var v = [V3]()
           for k in 0..<3 {
@@ -313,10 +307,11 @@ enum STL {
         }
       })
     else { throw SliceBoxError.message("Mesh contains invalid coordinates.") }
-    ts = ts.filter { $0.area > 1e-10 }
+    if flag?.cancelled==true{throw CancellationError()}
+    ts.removeAll { $0.area <= 1e-10 }
     guard !ts.isEmpty else { throw SliceBoxError.message("All triangles are degenerate.") }
     // STL has no units. Import as millimeters and center without changing scale.
-    let b = Bounds(ts.flatMap(\.vertices))
+    let b = Mesh(triangles:ts).bounds
     let offset = center ? V3(b.center.x, b.center.y, b.min.z) : V3.zero
     return Mesh(triangles: ts).map { $0 - offset }.preparedSolids()
   }

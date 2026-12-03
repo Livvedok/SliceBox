@@ -105,6 +105,7 @@ final class NativeSolid {
     handle = pointer
   }
   convenience init(_ mesh: Mesh) throws {
+    guard mesh.triangles.count<=Int(Int32.max)/9 else{throw SliceBoxError.message("Mesh exceeds the native array address range.")}
     if (mesh.shellGroups?.count ?? 0) > 1 {
       let solids = try mesh.connectedSolids.map(NativeSolid.init)
       let pointers = solids.map { Optional($0.handle) }
@@ -127,10 +128,7 @@ final class NativeSolid {
   func mesh() throws -> Mesh {
     defer { withExtendedLifetime(self) {} }
     let n = triangleCount
-    guard n <= 2_000_000 else {
-      throw SliceBoxError.message(
-        "Editing result exceeds two million triangles. Use a coarser precision.")
-    }
+    guard n>=0,n<=Int(Int32.max)/9 else {throw SliceBoxError.message("Mesh exceeds the native array address range.")}
     var values = [Double](repeating: 0, count: n * 9)
     guard n == 0 || Int(pb_triangles(handle, &values, Int32(values.count))) == values.count else {
       throw SliceBoxError.message("Could not read edited geometry. \(String(cString:pb_error()))")

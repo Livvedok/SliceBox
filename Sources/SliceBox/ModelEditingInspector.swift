@@ -339,7 +339,7 @@ struct ModelEditingInspector: View {
           anchorPosition(isKey: false)
         }
         Button("Close path") {
-          if state.editOptions.path.count >= 3, let first = state.editOptions.path.first {
+          if state.editOptions.path.count >= 3,let first=state.editOptions.path.first,let last=state.editOptions.path.last,length(first-last)>0.001 {
             state.editOptions.path.append(first)
           }
         }.buttonStyle(QuietButton())

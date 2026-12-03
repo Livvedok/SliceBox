@@ -255,6 +255,18 @@ import SwiftUI
     let free=state.cutSurfacePreview!,freeRight=free.surface.areas.max{$0.seed.x<$1.seed.x}!
     state.setSurfaceAreaReferences([freeRight.reference(count:3)]);try save("43-free-cut-selected-area")
     state.chooseEditingTool(.cut);state.cutPlanes=[CutPlaneStep(options:state.editOptions),CutPlaneStep(options:state.editOptions)];state.clearCutPlanes();try save("44-empty-plane-plan")
+    state.project.models=[scoped];state.selected=scoped.id;state.chooseEditingTool(.freeCut)
+    state.editOptions.point=V3(0,0,16);state.editOptions.normal=V3(0,1,0)
+    state.editOptions.path=[V3(-4,0,8),V3(4,0,8),V3(4,0,20),V3(-4,0,20),V3(-4,0,8)]
+    let wait=Date();while state.cutSurfacePreparing && Date().timeIntervalSince(wait)<15{settle()}
+    try EngineTests.check(state.cutSurfacePreview?.surface.areas.isEmpty==false,"Closed path keeps highlighted cut areas")
+    view.focusSelection();try save("45-closed-free-path-curtain-and-areas")
+    try EngineTests.check(view.scene?.rootNode.childNode(withName:"free-cut-curtain",recursively:true) != nil,"Closed path keeps a cutting plane in the viewport")
+    state.editOptions.path=[V3(-4,0,8)];settle()
+    let draftPoint=view.projectPoint(view.worldPoint(V3(4,0,18))),pointer=view.convert(NSPoint(x:CGFloat(draftPoint.x),y:CGFloat(draftPoint.y)),to:nil)
+    view.mouseMoved(with:mouse(.mouseMoved,pointer))
+    try EngineTests.check(view.scene?.rootNode.childNode(withName:"hover-feedback",recursively:true)?.childNode(withName:"free-cut-curtain",recursively:true) != nil,"Moving the pointer after the first anchor shows a draft plane")
+    try save("46-draft-free-path-plane")
     try CutSurfaceTests.stateChecks()
     window.orderOut(nil)
     // Render both endpoints of every operation's animation, not only its title.
@@ -272,6 +284,6 @@ import SwiftUI
       let name="\(36+batch*2+Int(phase))-operation-guides-\(batch+1)-\(phase==0 ? "before":"after")"
       try png.write(to:directory.appendingPathComponent(name+".png"));print("Rendered \(name)");guideWindow.orderOut(nil)
     }}
-    print("PASS: forty-four native review states, live surface picking and multi-area highlights, all operation animation endpoints, contextual controls and cutter/model resize interactions verified")
+    print("PASS: forty-six native review states, live surface picking and multi-area highlights, all operation animation endpoints, contextual controls and cutter/model resize interactions verified")
   }
 }

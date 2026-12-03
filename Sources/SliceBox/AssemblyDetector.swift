@@ -5,8 +5,10 @@ import simd
 enum AssemblyDetector {
   // STL carries geometry only. Find narrow branches and disconnected solids;
   // labels identify editable proposals rather than anatomical classifications.
-  static func detect(_ raw:Mesh,limit:Int=12,options:AssemblyDetectionOptions=AssemblyDetectionOptions(),flag:CancellationFlag)throws ->AssemblyPlan {
+  static func detect(_ raw:Mesh,limit:Int=12,options:AssemblyDetectionOptions=AssemblyDetectionOptions(),flag:CancellationFlag,allowProxy:Bool=true)throws ->AssemblyPlan {
     guard options.valid else{throw SliceBoxError.message("Detection sensitivity must be 0–100% and the part limit 1–12.")}
+    if flag.cancelled{throw CancellationError()}
+    if allowProxy,raw.triangles.count>100_000 {return try dense(raw,limit:limit,options:options,flag:flag)}
     let source=try NativeSolid(raw),mesh=try source.mesh(),tree=BVH(mesh.triangles)
     var plan=AssemblyPlan(sourceFaces:raw.triangles.count,sourceHash:AssemblyPlan.fingerprint(raw))
     plan.detectionOptions=options
