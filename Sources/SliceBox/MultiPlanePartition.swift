@@ -1,0 +1,95 @@
+// SPDX-License-Identifier: AGPL-3.0-or-later
+import Foundation
+import simd
+
+extension ModelEditing {
+  // Partition once by all planes, then reconnect only protected interfaces.
+  // This avoids repeatedly intersecting each fragment with overlapping copies
+  // of the original surface, and allows each plane its own local contour.
+  static func partitionPlanes(model: EditorModel,steps: [CutPlaneStep],flag: CancellationFlag) throws -> [Mesh] {
+    let source=try NativeSolid(model.world),mesh=try source.mesh(),tree=BVH(mesh.triangles)
+    struct Section { let plane: PlaneSection;let selected: Int? }
+    var sections=[Section]()
+    for (i,step) in steps.enumerated() {
+      if flag.cancelled {throw CancellationError()}
+      let o=step.options
+      guard o.finite,length(o.normal)>1e-8,o.planeSize>0 else {throw SliceBoxError.message("Plane \(i+1) has invalid settings.")}
+      let (p,n)=plane(for:model,options:o)
+      if o.cutScope == "Whole model" {
+        let (u,v,_)=basis(n),d=o.planeSize/2
+        guard mesh.triangles.allSatisfy({t in t.vertices.allSatisfy{abs(simd_dot($0-p,u))<=d && abs(simd_dot($0-p,v))<=d}}) else{throw SliceBoxError.message("Plane \(i+1) is too small to cover the model. Increase its size.")}
+      }
+      let section=try PlaneSection.build(mesh:mesh,tree:tree,point:p,normal:n,flag:flag)
+      guard !section.segments.isEmpty else {throw SliceBoxError.message("Plane \(i+1) does not intersect the model.")}
+      let selected=o.cutScope == "One area" ? section.selected(options:o,model:model)?.index:nil
+      if o.cutScope == "One area",section.ambiguous || selected==nil {throw SliceBoxError.message("Plane \(i+1): pick a valid closed cut area again.")}
+      sections.append(Section(plane:section,selected:selected))
+    }
+    struct Cell { let bits:Int,solid:NativeSolid,mesh:Mesh,tree:BVH }
+    var cells=[Cell(bits:0,solid:source,mesh:mesh,tree:tree)]
+    for (i,section) in sections.enumerated() {
+      var next=[Cell]()
+      let n=section.plane.normal,offset=simd_dot(section.plane.point,n)
+      for cell in cells {
+        for positive in [false,true] {
+          if flag.cancelled {throw CancellationError()}
+          let half=try cell.solid.plane(n,offset,positive:positive)
+          guard half.triangleCount>0,half.volume>1e-9 else {continue}
+          for component in try half.mesh().connectedSolids {
+            let solid=try NativeSolid(component)
+            next.append(Cell(bits:cell.bits | (positive ? 1<<i:0),solid:solid,mesh:component,tree:BVH(component.triangles)))
+            guard next.count<=256 else {throw SliceBoxError.message("Cut sequence exceeds 256 parts. Use fewer planes.")}
+          }
+        }
+      }
+      cells=next
+    }
+    var parent=Array(cells.indices)
+    func root(_ node:Int)->Int {var n=node;while parent[n] != n {parent[n]=parent[parent[n]];n=parent[n]};return n}
+    for (i,section) in sections.enumerated() {
+      guard let selected=section.selected else {continue}
+      let bit=1<<i,n=section.plane.normal,p=section.plane.point
+      let grouped=Dictionary(grouping:cells.indices,by:{cells[$0].bits})
+      for a in cells.indices where cells[a].bits & bit != 0 {
+        guard let opposite=grouped[cells[a].bits & ~bit] else {continue}
+        var joined=Set<Int>()
+        for triangle in cells[a].mesh.triangles {
+          if flag.cancelled {throw CancellationError()}
+          guard simd_dot(triangle.normal,n)<(-0.999999),abs(simd_dot(triangle.center-p,n))<0.001,
+            let region=section.plane.region(at:triangle.center),region.index != selected else {continue}
+          for b in opposite where !joined.contains(b) {
+            if [0.001,0.0001].contains(where:{cells[b].tree.contains(triangle.center-n*$0)}) {
+              let ra=root(a),rb=root(b);parent[ra]=rb;joined.insert(b)
+            }
+          }
+        }
+      }
+    }
+    let groups=Dictionary(grouping:cells.indices,by:{root($0)})
+    var result=[Mesh]()
+    for key in groups.keys.sorted() {
+      if flag.cancelled {throw CancellationError()}
+      let indices=groups[key]!
+      let solid=try NativeSolid.union(indices.map{cells[$0].solid}),output=try solid.mesh()
+      let retained=steps.enumerated().allSatisfy{i,step in
+        if step.options.keepSide == "Both"{return true}
+        if let selected=sections[i].selected {
+          let section=sections[i].plane
+          let faces=output.triangles.filter{abs(simd_dot($0.center-section.point,section.normal))<0.001 && sections[i].plane.region(at:$0.center)?.index==selected}
+          let positive=faces.contains{simd_dot($0.normal,section.normal)<(-0.999999)},negative=faces.contains{simd_dot($0.normal,section.normal)>0.999999}
+          if !positive && !negative{return true}
+          return step.options.keepSide == "Positive" ? positive:negative
+        }
+        let hasPositive=indices.contains{cells[$0].bits & (1<<i) != 0},hasNegative=indices.contains{cells[$0].bits & (1<<i) == 0}
+        return step.options.keepSide == "Positive" ? hasPositive:hasNegative
+      }
+      if !retained{continue}
+      result += output.connectedSolids
+    }
+    let both=steps.allSatisfy{$0.options.keepSide == "Both"},volume=result.reduce(0){$0+$1.volume},tolerance=max(0.1,mesh.volume*0.00001)
+    guard !result.isEmpty, !both || result.count>1 else {throw SliceBoxError.message("These selected contours do not detach a part. Adjust the planes or cut areas.")}
+    guard both ? abs(volume-mesh.volume)<tolerance:volume<=mesh.volume+tolerance else {throw SliceBoxError.message("The plane sequence did not preserve model volume. Original kept.")}
+    for output in result {try MeshAudit.checked(output)}
+    return result
+  }
+}

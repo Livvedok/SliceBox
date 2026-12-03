@@ -1,0 +1,28 @@
+# Changelog
+
+Selected changes in the current model-editor line. This is not a complete history of the earlier printing prototype.
+
+## 0.9.2
+
+- Renamed the app, UI, executable, package and Swift source target to SliceBox.
+- New project files use `.slicebox`; legacy `.printbox` projects remain readable.
+- Added English/Russian project and user documentation, architecture/development guides, and AI-agent co-development instructions for source publication.
+
+## 0.9.1
+
+- Fit multi-plane keys against the complete cut partition, including parts requiring several contours to detach.
+- Apply keys and sockets to actual retained mating pairs; validate manual keys, protected contours and per-key overrides.
+- Use socket collision checks across planes instead of the same-plane minimum spacing rule.
+- Added joint-dependent, intersecting-plane, nearby-socket, transformed/dense-fixture and state-refresh regressions.
+
+## 0.9.0
+
+- Added iterative fitted-box part detection and narrow-connection seam refinement.
+- Exposed fitted-box guides and retained the section scanner for comparison.
+- Kept detection sensitivity and editable assembly proposals.
+
+## Earlier model-editor milestones
+
+- Standalone model editor with printer settings, job generation and LLM/support runtime removed from the active app.
+- Multiple scoped cut planes, stable separated previews, camera controls and STL batch export.
+- Mesh diagnostics/repair and editable shaped/painted assembly cutting.

@@ -1,0 +1,78 @@
+# Architecture
+
+Read [PROJECT.md](PROJECT.md) for current scope and [DEVELOPMENT.md](DEVELOPMENT.md) for commands. Paths below are relative to the repository root.
+
+## Runtime and entry points
+
+SliceBox is a native macOS application, not a Godot, Electron, or web project. `Sources/SliceBox/SliceBoxApp.swift` owns the SwiftUI app lifecycle and diagnostic command-line entry points. `ContentView.swift` builds the workspace and About/error UI. `Package.swift` describes the Swift executable and native system-library target; the supported distributable is built by `scripts/build.sh`.
+
+`Sources/MeshKernel/PrintboxMesh.{h,cpp}` exposes the Manifold native geometry implementation through a C ABI. `ModelEditing.swift` wraps it in `NativeSolid`. The retained `PrintboxMesh` library/module name is internal; changing it requires coordinated CMake, module map, package, linker, and bundle changes. Similarly, `app.printbox.editor` remains the bundle identifier to retain application identity through the rename.
+
+## Main subsystems
+
+| Area | Main files in `Sources/SliceBox/` | Responsibility |
+| --- | --- | --- |
+| Documents | `ModelDocument.swift`, `AppState.swift` | Models, project schema, selection, import/save, history |
+| Edit execution | `EditingState.swift`, `ModelEditing.swift` | Capture requests, run geometry, validate current context, preview/commit |
+| Viewport | `Viewport.swift`, `ViewportInteraction.swift`, `ViewportEditingUX.swift` | Scene display, camera, picking, gestures and guides |
+| Controls | `ModelEditingInspector.swift`, `ModelTransformControls.swift`, `EditingUX.swift` | Tool settings, bindings and editing UX |
+| Mesh primitives and queries | `Geometry.swift`, `MeshAudit.swift` | Triangles, transforms, bounds, BVH, STL and topology audits |
+| Local plane cuts | `PlaneSection.swift`, `LocalPlaneCut.swift`, `CutContourState.swift`, `CutContourViewport.swift` | Closed contour extraction, scope matching, protected areas and highlights |
+| Plane sequences | `MultiPlaneCut.swift`, `MultiPlanePartition.swift`, `MultiPlaneJoinery.swift` | Plane stack, simultaneous partitioning and final-piece key placement |
+| Joinery | `KeyPlacement.swift`, `PlaneGizmo.swift` | Profiles, footprint samples, candidate search and handles |
+| Preview/export | `PreviewSeparation.swift`, `STLExport.swift` | Display-only separation, validated atomic batch export |
+| Repair | `MeshRepair*.swift` | Analysis, bounded topology fixes and solid rebuilding |
+| Assembly | `Assembly*.swift` | Detection proposals, fitted boxes, seam refinement, shape/paint cuts and joinery |
+| Display caches | `ModelDisplayCache.swift` | Cached presentation of model geometry |
+
+## Document and coordinate model
+
+`EditorModel` stores an ID, name, mesh, transform, optional painted face colors, and optional assembly plan. `model.world` applies the model transform. Geometry operations generally consume world-space meshes; committed results use identity transforms so they retain assembly coordinates.
+
+Geometry uses millimetres and Z as the vertical axis. SceneKit presentation uses a rotated world node; use the existing world/local conversion helpers instead of mixing SceneKit coordinates with geometry coordinates. A local contour reference includes a model identity and model-local seed/area/radius metadata. Resolve it through `PlaneSection.selected(options:model:)`; do not reuse a cached contour index after a geometry or plane change.
+
+`ProjectFile` currently uses schema version 2. The loader accepts supported older schema-1 projects, validates data and bounds, and ignores retired fields through normal decoding. `.slicebox` and `.printbox` extensions select the same document representation. Applied geometry and assembly settings are saved; the unapplied plane stack is session state.
+
+## Editing lifecycle and concurrency
+
+```mermaid
+flowchart LR
+  A[Selection and tool options] --> B[Capture immutable request]
+  B --> C[Background geometry operation]
+  C --> D[Geometry and STL-precision validation]
+  D --> E[Cancellation and request revision check]
+  E --> F[Preview]
+  F --> G[Apply and checkpoint]
+  G --> H[Independent model pieces]
+  H --> I[Validated STL export]
+```
+
+`AppState` owns UI state on the main actor. `runEditing(apply:)` captures models, options, plane steps, selection, scene revision, option revision, and editing context before starting a detached operation. Before installation it checks cancellation and whether the request still matches the current editor. Preserve this pattern for new expensive work.
+
+`EditingResult` returns meshes, names, consumed model IDs, and optional reports. `commitEditing` checkpoints the document, replaces only consumed models, updates selection, and clears preview/session state. Multi-plane cuts commit as one history action. Do not mutate the document incrementally inside a worker.
+
+Bindings and gesture references can outlive a selection, preview, or Apply. Existing reference/context checks and regression tests protect against stale indices, including a negative selected anchor. Prefer the existing safe binding helpers to direct retained array-index bindings.
+
+## Multi-plane cuts and pins
+
+`partitionPlanes` clips the source into signed plane cells, bounds intermediate complexity, then reconnects protected interfaces for scoped cuts. This allows two or more selected contours to detach a part jointly even if a single contour would leave another connection. A sequence supports at most 12 planes and 256 intermediate cells.
+
+Side-retention filters run before multi-plane joinery. `CutPlanJoinery` uses the retained final pieces to locate the actual negative/positive mating pair for each pin. Candidate footprints must remain in the chosen contour and in the material of those two pieces. Minimum spacing applies to keys on the same plane; keys across planes are checked for actual socket collisions. Manual keys and per-key settings are validated too. Keys that extend outside their pair, enter a protected contour, or span a third piece are rejected before commit.
+
+This full-plan path is essential: routing a keyed multi-plane plan through independent `localPlaneCut` calls reintroduces the “contour alone cannot detach” failure. Single-plane operations retain their own local-cut path.
+
+## Assembly detection
+
+The default detector samples a bounded solid grid, iteratively fits/tightens boxes, finds material connections between them, and refines narrow cross-sections into assembly proposals. The section-scanning approach remains an alternative. Sensitivity changes proposal thresholds and detail scale. Proposals use neutral labels rather than semantic body-part names.
+
+Detection, reviewed assembly plans, shaped/painted cuts, and key preparation are separate stages. Keep them separate when extending the detector: a plausible seam is not automatically a printable keyed joint. The current implementation is heuristic geometry, not neural inference.
+
+## Mesh safety and persistence
+
+Native operations and `MeshAudit.checked` enforce topology invariants, including Float32 STL precision. Keep validation at operation, commit-result, and export boundaries as implemented. Do not “fix” a failure by dropping triangles or suppressing the audit.
+
+`STLExport.parts` stages a complete batch, validates it, and protects existing destinations. Preview separation never changes exported assembly positions. Repair may intentionally alter geometry; its preview/report is part of the user decision. A clean edge/fan audit does not prove all self-intersections or physical assembly constraints are absent.
+
+## Historical material
+
+The local workspace may contain `archive/`, old benchmark outputs, downloaded tools, model weights, and older research reports. They are not runtime dependencies or the current product specification. The initial public source publication includes the active app and curated editing documentation. Do not revive retired printer or LLM code based only on historical files.
