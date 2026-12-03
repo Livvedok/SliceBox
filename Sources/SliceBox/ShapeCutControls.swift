@@ -53,23 +53,19 @@ struct ShapeCutControls:View {
   func icon(_ kind:AssemblyCutKind)->String {kind == .ellipsoid ? "circle":kind == .box ? "cube":kind == .cylinder ? "cylinder":"square.split.2x1"}
   var body:some View {
     VStack(alignment:.leading,spacing:12){
-      Text("ADD CUTTER").font(.system(size:10,weight:.semibold)).foregroundStyle(Palette.muted)
+      Text("ADD A CUTTING SHAPE").font(.system(size:10,weight:.semibold)).foregroundStyle(Palette.muted)
       LazyVGrid(columns:[GridItem(.flexible()),GridItem(.flexible())],spacing:6){ForEach(kinds,id:\.self){kind in
-        Button{state.addAssemblyPart(kind);state.cutterHandleMode = kind == .plane ? .move:.resize}label:{Label(title(kind),systemImage:icon(kind)).frame(maxWidth:.infinity)}.buttonStyle(QuietButton())
+        Button{state.addAssemblyPart(kind);state.cutterHandleMode = kind == .plane ? .move:.resize}label:{Label(title(kind),systemImage:icon(kind)).frame(maxWidth:.infinity)}.buttonStyle(QuietButton()).animatedHelp(.tool(.shapeCut))
           .disabled((state.model?.assemblyPlan?.parts.count ?? 0)>=12)
       }}
-      if let p=state.assemblyPart {
-        Text(p.name).font(.system(size:12,weight:.semibold)).foregroundStyle(Palette.mint)
-        if p.kind != .plane {CutterModeControls();CutterSizeControls(part:p)}
-      }
-      Text("Overlapping cutters create separate intersection pieces. Preview fits keys to the complete plan.")
+      Text("Add a shape, then position it over the part you want to separate.")
         .font(.system(size:10)).foregroundStyle(Palette.muted)
       if let plan=state.model?.assemblyPlan {
         HStack{Text("CUT PLAN");Spacer();Text("\(plan.parts.count) / 12")}.font(.system(size:10,weight:.semibold)).foregroundStyle(Palette.muted)
         ScrollView {VStack(spacing:6){ForEach(plan.parts){p in
           HStack(spacing:8){
             Toggle("Enable \(p.name)",isOn:Binding(get:{state.model?.assemblyPlan?.parts.first{$0.id==p.id}?.enabled ?? p.enabled},set:{v in if let model=state.model {state.setAssemblyPart(p.id,modelID:model.id,context:state.editingContextID){$0.enabled=v}}})).labelsHidden()
-            Button{state.assemblySelectedPart=p.id;state.tool = .select}label:{HStack{Circle().fill(Color(nsColor:EditingVisuals.result(p.label-1))).frame(width:8,height:8);Text(p.name);Spacer()}}.buttonStyle(.plain)
+            Button{state.selectViewportObject(.cutter(p.id))}label:{HStack{Circle().fill(Color(nsColor:EditingVisuals.result(p.label-1))).frame(width:8,height:8);Text(p.name);Spacer()}}.buttonStyle(.plain)
             Button{state.deleteAssemblyPart(p.id)}label:{Image(systemName:"minus.circle")}.buttonStyle(.plain).help("Remove \(p.name)")
           }.font(.system(size:11)).padding(9).background(state.assemblySelectedPart==p.id ? Palette.mint.opacity(0.12):Palette.field).clipShape(RoundedRectangle(cornerRadius:6))
         }}}.frame(height:min(138,CGFloat(plan.parts.count)*47))

@@ -19,7 +19,7 @@ extension AppState {
       extraSelection = []
     }
     editingPreview = nil
-    if workflow == .edit { activateEditing() }
+    if workflow == .edit { activateEditing();showTransformGizmo=true;modelResizeMode=false }
     sceneRevision += 1
   }
   func activateEditing() {
@@ -32,7 +32,7 @@ extension AppState {
     }
   }
   func chooseEditingTool(_ value: ModelEditTool) {
-    cutPlanes=[];activeCutPlane=0;singleCutPlaneID=UUID();cutterResizeMode=false
+    cutPlanes=[];activeCutPlane=0;singleCutPlaneID=UUID();cutterResizeMode=false;modelResizeMode=false
     editingContextID = UUID()
     editingTool = value
     editingPreview = nil

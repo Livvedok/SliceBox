@@ -206,7 +206,48 @@ import SwiftUI
     view.panCamera(dx:65,dy:25);view.zoomCamera(0.1);view.updateOrbitPivot()
     try EngineTests.check(view.pointOfView!.simdOrientation==orientation && length(view.cameraPanOffset)>0,"Native view preserves pan pivot and orientation through zoom")
     try save("34-panned-camera-pivot")
+    var resizeModel=EditorModel(name:"Selected model.stl",mesh:.box(size:V3(26,18,36),center:V3(4,0,18)))
+    resizeModel.transform=Transform(position:V3(12,9,0),rotation:V3(15,22,10),scale:1.1)
+    state.editingPreview=nil;state.project.models=[resizeModel];state.selected=resizeModel.id;state.chooseEditingTool(.mirror)
+    state.selectViewportObject(.model);state.selectViewportMode(.resize)
+    settle();view.focusSelection();try save("35-viewport-model-resize-no-box")
+    let modelPivot=view.projectPoint(view.worldPoint(resizeModel.transform.apply(resizeModel.mesh.bounds.center)))
+    var modelHandle:SCNNode?,modelDistance:Float = -1
+    view.scene!.rootNode.enumerateChildNodes{node,_ in
+      if (node.name ?? "").hasPrefix("model-resize:") {
+        let p=node.position,q=view.projectPoint(view.worldPoint(V3(Double(p.x),Double(p.y),Double(p.z))))
+        let distance=Float((q.x-modelPivot.x)*(q.x-modelPivot.x)+(q.y-modelPivot.y)*(q.y-modelPivot.y))
+        if distance>modelDistance {modelDistance=distance;modelHandle=node}
+      }
+    }
+    guard let modelHandle else{throw SliceBoxError.message("Missing viewport model resize grip")}
+    let m=modelHandle.position,mq=view.projectPoint(view.worldPoint(V3(Double(m.x),Double(m.y),Double(m.z))))
+    let mOrigin=view.convert(NSPoint(x:CGFloat(mq.x),y:CGFloat(mq.y)),to:nil),mDirection=simd_normalize(SIMD2(Double(mq.x-modelPivot.x),Double(mq.y-modelPivot.y)))*18
+    let mEnd=NSPoint(x:mOrigin.x+CGFloat(mDirection.x),y:mOrigin.y+CGFloat(mDirection.y))
+    view.mouseDown(with:mouse(.leftMouseDown,mOrigin))
+    try EngineTests.check(view.modelResizeDrag != nil,"The viewport's Resize control activates model grips")
+    view.mouseDragged(with:mouse(.leftMouseDragged,mEnd));view.mouseUp(with:mouse(.leftMouseUp,mEnd))
+    try EngineTests.check(state.model!.transform.scale>resizeModel.transform.scale,"Dragging the native model grip resizes the selected model")
+    try EngineTests.check(length(state.model!.transform.apply(resizeModel.mesh.bounds.center)-resizeModel.transform.apply(resizeModel.mesh.bounds.center))<0.00001,"Model resizing preserves its center")
+    try MeshAudit.checked(state.model!.world)
+    state.undo();try EngineTests.check(state.model?.transform==resizeModel.transform,"One Undo restores the native model resize")
+    try BeginnerUXTests.run()
     window.orderOut(nil)
-    print("PASS: thirty-four native SwiftUI/SceneKit review states and real cutter resize interaction verified")
+    // Render both endpoints of every operation's animation, not only its title.
+    let allGuides=ModelEditTool.allCases.map(OperationGuide.tool)
+    for batch in 0..<2 {for phase in [0.0,1.0] {
+      let group=Array(allGuides.dropFirst(batch*8).prefix(8))
+      let gallery=VStack(spacing:12){ForEach(0..<2,id:\.self){row in HStack(alignment:.top,spacing:12){ForEach(Array(group.dropFirst(row*4).prefix(4))){guide in AnimatedOperationCard(guide:guide,progressOverride:phase)}}}}
+        .padding(18).frame(width:1240,height:730,alignment:.top).background(Palette.background)
+      let guideHost=NSHostingView(rootView:gallery),guideWindow=NSWindow(contentRect:NSRect(x:0,y:0,width:1240,height:730),styleMask:[.titled],backing:.buffered,defer:false)
+      guideWindow.isReleasedWhenClosed=false;guideWindow.contentView=guideHost;guideWindow.orderFront(nil)
+      guideHost.layoutSubtreeIfNeeded();RunLoop.current.run(until:Date().addingTimeInterval(0.25))
+      guard let bitmap=guideHost.bitmapImageRepForCachingDisplay(in:guideHost.bounds) else{throw SliceBoxError.message("Cannot capture operation guide gallery")}
+      guideHost.cacheDisplay(in:guideHost.bounds,to:bitmap)
+      guard let png=bitmap.representation(using:.png,properties:[:]) else{throw SliceBoxError.message("Cannot encode operation guide gallery")}
+      let name="\(36+batch*2+Int(phase))-operation-guides-\(batch+1)-\(phase==0 ? "before":"after")"
+      try png.write(to:directory.appendingPathComponent(name+".png"));print("Rendered \(name)");guideWindow.orderOut(nil)
+    }}
+    print("PASS: thirty-nine native review states, all operation animation endpoints, contextual controls and cutter/model resize interactions verified")
   }
 }

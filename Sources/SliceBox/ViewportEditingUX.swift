@@ -18,9 +18,6 @@ extension ModelSceneView {
     }
     rebuildEditing(guides,s)
     rebuildTransformGizmo(guides,s)
-    if s.workflow == .edit, s.editingPreview == nil, let model = s.model {
-      outline(displayedBounds[model.id] ?? model.world.bounds,root:guides,color:.systemTeal)
-    }
     if let event = lastHoverEvent { updateEditingHover(event) }
   }
   func outline(_ bounds: Bounds,root: SCNNode,color: NSColor) {
@@ -85,7 +82,7 @@ extension ModelSceneView {
       let world = scene?.rootNode.childNode(withName:"world",recursively:false) else { return }
     if spacePressed || leftShift(event.modifierFlags) { NSCursor.openHand.set(); return }
     let hits = hitTest(convert(event.locationInWindow,from:nil),options:[.searchMode:SCNHitTestSearchMode.all.rawValue,.backFaceCulling:false])
-    if let handle = hits.first(where: { ($0.node.name ?? "").hasPrefix("cutter-resize:") || ($0.node.name ?? "").hasPrefix("gizmo:") || ($0.node.name ?? "").hasPrefix("assembly-gizmo:") || ($0.node.name ?? "").hasPrefix("plane-gizmo:") || ($0.node.name ?? "").hasPrefix("edit-anchor:") || ($0.node.name ?? "").hasPrefix("edit-key:") || $0.node.name == "cut-origin" })?.node {
+    if let handle = hits.first(where: { ($0.node.name ?? "").hasPrefix("model-resize:") || ($0.node.name ?? "").hasPrefix("cutter-resize:") || ($0.node.name ?? "").hasPrefix("gizmo:") || ($0.node.name ?? "").hasPrefix("assembly-gizmo:") || ($0.node.name ?? "").hasPrefix("plane-gizmo:") || ($0.node.name ?? "").hasPrefix("edit-anchor:") || ($0.node.name ?? "").hasPrefix("edit-key:") || $0.node.name == "cut-origin" })?.node {
       hoveredHandle = handle
       handle.geometry?.materials.forEach { $0.emission.contents = NSColor(white:0.6,alpha:1) }
       NSCursor.openHand.set(); return
@@ -107,7 +104,7 @@ extension ModelSceneView {
     let faceIndex=faceMap?.indices.contains(hit.faceIndex)==true ? faceMap![hit.faceIndex]:hit.faceIndex
     guard model.mesh.triangles.indices.contains(faceIndex) else{return}
     let overlay = SCNNode(); overlay.name = "hover-feedback"; world.addChildNode(overlay)
-    if s.tool == .select { if let bounds = displayedBounds[id] { outline(bounds,root:overlay,color:.white) }; return }
+    if s.tool == .select { return }
     let localTriangle = model.mesh.triangles[faceIndex]
     let triangle = Triangle(a:model.transform.apply(localTriangle.a),b:model.transform.apply(localTriangle.b),c:model.transform.apply(localTriangle.c))
     let n = triangle.normal

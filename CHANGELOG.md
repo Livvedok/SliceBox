@@ -2,6 +2,15 @@
 
 Selected changes in the current model-editor line. This is not a complete history of the earlier printing prototype.
 
+## 0.11.0
+
+- Added graphical tool cards and animated, operation-specific before/after hover explanations, including a reduced-motion alternative.
+- Moved model/cutter/plane Move, Rotate and Resize selection into one named-object viewport toolbar, with exact values in a popover.
+- Added center-preserving uniform model resize grips and retained independent cutter resizing.
+- Removed selection/hover/preview bounding boxes and redundant resize/mesh cages; detector fit guides are off by default.
+- Simplified tool choice, step guidance, pin settings and preview labels (Together / Compare / Apart).
+- Added native model-resize/Undo, selection-routing and guide illustration checks.
+
 ## 0.10.0
 
 - Added Space + two-finger trackpad pan and middle-mouse drag to move the camera and orbit pivot together; F resets it.

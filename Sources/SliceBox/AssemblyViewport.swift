@@ -73,14 +73,14 @@ extension ModelSceneView {
         let color=EditingVisuals.result(other.label-1),wire:SCNNode
         if [.box,.ellipsoid,.cylinder].contains(other.kind) {
           let mesh=AssemblyGeometry.cutter(other).transformed(by:model.transform)
-          wire=SCNNode(geometry:geometry(mesh,color:color));wire.geometry?.firstMaterial?.fillMode = .lines
+          wire=SCNNode(geometry:geometry(mesh,color:color))
         }else if other.kind == .plane {
           let point=model.transform.apply(other.planePoint),normal=unit(model.transform.matrix*other.planeNormal)
           let (u,v,_)=ModelEditing.basis(normal),d=max(10,length(model.mesh.bounds.size)*abs(model.transform.scale)*0.6)
           let p=[point-u*d-v*d,point+u*d-v*d,point+u*d+v*d,point-u*d+v*d]
           wire=lineNode((0..<4).flatMap{[p[$0],p[($0+1)%4]]},color:color)
         }else{continue}
-        wire.name="shape-cutter:\(other.id)";wire.opacity=0.3;wire.renderingOrder=79
+        wire.name="shape-cutter:\(other.id)";wire.opacity=other.kind == .plane ? 0.3:0.06;wire.renderingOrder=79
         wire.geometry?.materials.forEach{$0.readsFromDepthBuffer=false;$0.writesToDepthBuffer=false};root.addChildNode(wire)
       }
     }
@@ -105,7 +105,6 @@ extension ModelSceneView {
     }else if [.box,.ellipsoid,.cylinder].contains(part.kind) {
       let mesh=AssemblyGeometry.cutter(part).transformed(by:transform)
       let node=SCNNode(geometry:geometry(mesh,color:color));node.opacity=0.18;node.name="shape-cutter:\(part.id)";node.renderingOrder=80;node.geometry?.materials.forEach{$0.readsFromDepthBuffer=false;$0.writesToDepthBuffer=false};root.addChildNode(node)
-      let wire=SCNNode(geometry:geometry(mesh,color:color));wire.geometry?.firstMaterial?.fillMode = .lines;wire.opacity=0.3;wire.renderingOrder=81;wire.geometry?.materials.forEach{$0.readsFromDepthBuffer=false;$0.writesToDepthBuffer=false};root.addChildNode(wire)
     }
     if part.pins {
       for key in part.keys {

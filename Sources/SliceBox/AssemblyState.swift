@@ -106,6 +106,13 @@ extension AppState {
       }catch{}
     }
   }
+  @discardableResult func selectAssemblySurfacePart(id:UUID,face:Int,point:V3)->Bool {
+    guard let model,model.id==id,model.mesh.triangles.indices.contains(face),let plan=model.assemblyPlan else{return false}
+    let local=simd_inverse(model.transform.matrix)*(point-model.transform.position),n=model.mesh.triangles[face].normal
+    let label=AssemblyPaintGrid(plan.strokes).sample(local,normal:n,base:plan.labels[face] ?? 0).0
+    guard let part=plan.parts.first(where:{$0.label==label}) else{return false}
+    assemblySelectedPart=part.id;showTransformGizmo=false;modelResizeMode=false;return true
+  }
   func assemblySurfacePick(id:UUID,face:Int,point:V3) {
     guard let model,model.id==id,let part=assemblyPart,model.mesh.triangles.indices.contains(face) else{return}
     let local=simd_inverse(model.transform.matrix)*(point-model.transform.position),n=model.mesh.triangles[face].normal

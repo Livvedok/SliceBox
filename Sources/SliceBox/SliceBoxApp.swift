@@ -15,6 +15,9 @@ import SwiftUI
   @NSApplicationDelegateAdaptor(SliceBoxAppDelegate.self) private var delegate
   @StateObject private var state = AppState()
   init() {
+    if CommandLine.arguments.contains("--beginner-ux-test") {
+      do{try BeginnerUXTests.run();exit(0)}catch{fputs("FAIL: \(error)\n",stderr);exit(1)}
+    }
     if CommandLine.arguments.contains("--shape-cut-test") {
       do {
         try ShapeCutTests.geometry {model in
@@ -46,6 +49,7 @@ import SwiftUI
         try Editor070Tests.stateChecks()
         try MultiPlaneKeyTests.stateChecks()
         try ShapeCutTests.interactions()
+        try BeginnerUXTests.run()
         try MeshRepairTests.stateChecks()
         try AssemblyTests.stateChecks()
         try AssemblySensitivityTests.stateChecks()

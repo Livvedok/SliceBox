@@ -12,7 +12,7 @@ Here, “slicing” means cutting a model into printable parts. SliceBox does no
 
 ## Download the app
 
-[**Download SliceBox 0.10.0 for macOS**](https://github.com/Livvedok/SliceBox/releases/download/v0.10.0/SliceBox-0.10.0-macOS-universal.zip) · [Release notes and SHA-256 checksum](https://github.com/Livvedok/SliceBox/releases/latest)
+[**Download SliceBox 0.11.0 for macOS**](https://github.com/Livvedok/SliceBox/releases/download/v0.11.0/SliceBox-0.11.0-macOS-universal.zip) · [Release notes and SHA-256 checksum](https://github.com/Livvedok/SliceBox/releases/latest)
 
 Unzip the archive, move `SliceBox.app` to Applications, and open it. One download supports Apple Silicon and Intel on macOS 14+. No compilation or extra runtime setup is needed. This build is ad-hoc signed, not Apple-notarized; macOS may require explicit approval in Privacy & Security before its first launch.
 
@@ -33,13 +33,19 @@ open dist/SliceBox.app
 
 The build script prepares pinned Manifold/Clipper2 dependencies and compiles both architectures. It produces an ad-hoc signed `dist/SliceBox.app`. Build outputs and downloaded dependencies stay out of version control. See [development instructions](docs/DEVELOPMENT.md) for details and troubleshooting.
 
+## Learn the interface
+
+Follow **Add model → Cut & edit → Export**. Choose **Change tool** to open graphical tool cards; hover a card or the current tool title for an animated before/after example. The **?** button opens the explanation on click. Reduced-motion accessibility settings use a still illustration.
+
+Select a model, cutter or plane in the scene. The floating viewport toolbar names the selected object and provides **Move**, **Rotate**, and **Resize** where applicable. Use its object menu to switch targets and its sliders icon for exact values. Models resize proportionally; solid cutters also support stretching individual axes. Selection boxes and redundant mesh cages are hidden; functional cut surfaces and resize grips remain visible.
+
 ## First cut
 
-1. Choose **Import STL** and select a binary or ASCII STL.
+1. Choose **Add model** and select a binary or ASCII STL.
 2. Select the model, open **Plane cut**, and position the plane using the handles or numeric controls.
 3. Choose **Whole model**, or **One area** and pick a closed highlighted contour to restrict the cut.
 4. Optionally add more planes, setting each plane's position and area. For keys, finish all areas first, enable key pins, then **Refresh keys** for each plane.
-5. Choose **Preview**. Inspect **Result**, **Compare**, or **Separate**; separation changes only the display positions.
+5. Choose **Preview**. Inspect **Together**, **Compare**, or **Apart**; separation changes only the display positions.
 6. Choose **Apply** to commit one undoable edit, then **Export STLs** to save the results.
 
 Save work as `.slicebox` projects. Older `.printbox` projects remain readable. Apply a plane-cut plan before closing the app: an unapplied plane stack is session state, rather than saved project geometry.

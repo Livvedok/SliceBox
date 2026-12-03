@@ -60,8 +60,6 @@ extension ModelSceneView {
     let transform=part.shapeTransform,half=part.size/2
     func world(_ p:V3)->V3 {model.transform.apply(transform.apply(p))}
     let corners=boxCorners(Bounds([-half,half])).map(world)
-    let edges=[(0,1),(1,2),(2,3),(3,0),(4,5),(5,6),(6,7),(7,4),(0,4),(1,5),(2,6),(3,7)]
-    let wire=lineNode(edges.flatMap{[corners[$0.0],corners[$0.1]]},color:.white);wire.opacity=0.7;wire.renderingOrder=108;wire.geometry?.materials.forEach{$0.readsFromDepthBuffer=false;$0.writesToDepthBuffer=false};root.addChildNode(wire)
     let center=model.transform.apply(part.center),projected=projectPoint(worldPoint(center))
     let a=unprojectPoint(projected),b=unprojectPoint(SCNVector3(projected.x+7,projected.y,projected.z))
     let radius=max(0.2,Double(simd_length(SIMD3<Float>(Float(b.x-a.x),Float(b.y-a.y),Float(b.z-a.z))))*0.65)

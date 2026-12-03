@@ -52,13 +52,12 @@ struct AssemblyControls:View {
       Text("Higher sensitivity searches finer necks and smaller details. Detect regenerates editable proposals; Undo restores your previous plan. No geometry changes until Apply.").font(.system(size:10)).foregroundStyle(Palette.muted)
       if let plan=state.model?.assemblyPlan {
         if let report=plan.boxFitReport {
-          Toggle("Show fitted boxes",isOn:$state.assemblyShowDetectionBoxes).font(.system(size:11))
-          Text("\(report.boxes) fitted regions · \(report.iterations) fitting passes · \(report.connections) connections").font(.system(size:10)).foregroundStyle(Palette.muted)
+          DisclosureGroup("Detection details"){Toggle("Show fitted guides",isOn:$state.assemblyShowDetectionBoxes).font(.system(size:11));Text("\(report.boxes) regions · \(report.connections) connections").font(.system(size:10)).foregroundStyle(Palette.muted)}.font(.system(size:10))
         }
         ScrollView {VStack(spacing:6){ForEach(plan.parts){part in
           HStack(spacing:7){
             Toggle("",isOn:binding(part,\.enabled)).labelsHidden().toggleStyle(.checkbox)
-            Button{state.assemblySelectedPart=part.id;state.tool = .select}label:{
+            Button{state.selectViewportObject(.cutter(part.id))}label:{
               HStack{Circle().fill(Color(nsColor:EditingVisuals.result(part.label-1))).frame(width:9,height:9);Text(part.name);Spacer();Text(part.kind.rawValue).font(.system(size:9))}
                 .foregroundStyle(state.assemblySelectedPart==part.id ? Palette.mint:Palette.muted)
             }.buttonStyle(.plain)
@@ -78,11 +77,10 @@ struct AssemblyControls:View {
   }
   @ViewBuilder func selectedControls(_ p:AssemblyPart)->some View {
     Divider()
-    Text("\(p.name) · boundary").font(.system(size:12,weight:.semibold))
+    Text("Cut details").font(.system(size:12,weight:.semibold))
     Picker("Cut shape",selection:binding(p,\.kind)) {ForEach(AssemblyCutKind.allCases.filter{state.editingTool == .shapeCut ? [.plane,.box,.ellipsoid,.cylinder].contains($0):($0 != .shell || p.kind == .shell)},id:\.self){Text($0.rawValue).tag($0)}}.font(.system(size:11))
     if p.kind == .plane {
-      vector("Plane position",p,\.planePoint)
-      vector("Plane normal",p,\.planeNormal,unit:"")
+      DisclosureGroup("Exact plane position"){vector("Plane position",p,\.planePoint);vector("Plane normal",p,\.planeNormal,unit:"")}.font(.system(size:11))
       Toggle("Cut all contours on this plane",isOn:binding(p,\.wholePlane)).font(.system(size:11))
       if !p.wholePlane {
         Button("Pick cut area on model"){state.assemblyPickTarget=false;state.tool = .editPick}.buttonStyle(QuietButton())
@@ -111,20 +109,15 @@ struct AssemblyControls:View {
       }.font(.system(size:10)).buttonStyle(.plain).foregroundStyle(Palette.muted)
       Text("Paint directly on the surface. The boundary extends through the solid as a curved cut. Smaller spacing gives a finer seam.").font(.system(size:10)).foregroundStyle(Palette.muted)
     }else if p.kind != .shell {
-      vector("Cutter center",p,\.center)
-      if state.editingTool != .shapeCut {CutterSizeControls(part:p)}
-      vector("Cutter rotation",p,\.rotation,unit:"°")
+      Text("Move, Rotate and Resize this cutter using the toolbar in the scene.").font(.system(size:10)).foregroundStyle(Palette.muted)
       Button("Place cutter on surface"){state.assemblyPickTarget=false;state.tool = .editPick}.buttonStyle(QuietButton())
       Text("The highlighted volume becomes a separate part. Adjust the shape before Preview.").font(.system(size:10)).foregroundStyle(Palette.muted)
     }
-    if p.kind != .paint && p.kind != .shell {
-      if p.kind == .plane {Picker("Cutter axes",selection:$state.planeGizmoMode){Text("Move").tag(TransformGizmoMode.move);Text("Rotate").tag(TransformGizmoMode.rotate)}.pickerStyle(.segmented)}
-      else if state.editingTool != .shapeCut {CutterModeControls()}
-    }
     if p.kind != .shell {
       if !p.pins && !p.warning.isEmpty {Text(p.warning).font(.system(size:10)).foregroundStyle(.orange)}
-      Divider();Toggle("Add fitted key pins",isOn:binding(p,\.pins)).font(.system(size:12))
+      Divider();Toggle("Add assembly pins",isOn:binding(p,\.pins)).font(.system(size:12)).animatedHelp(.action(.pins))
       if p.pins {
+        DisclosureGroup("Pin size & fit") {
         Picker("Key type",selection:binding(p,\.pinShape)){ForEach(ConnectorKind.allCases,id:\.rawValue){kind in Text(kind.rawValue).tag(kind.rawValue)}}.font(.system(size:11))
         NumberEntry(label:"Width",value:binding(p,\.pinWidth),unit:"mm")
         NumberEntry(label:"Length",value:binding(p,\.pinLength),unit:"mm")
@@ -133,14 +126,17 @@ struct AssemblyControls:View {
         NumberEntry(label:"Spacing",value:binding(p,\.pinSpacing),unit:"mm")
         Toggle("Reduce size to fit narrow joints",isOn:binding(p,\.autoSize)).font(.system(size:11))
         Toggle("Automatically refit on Preview",isOn:binding(p,\.automaticPins)).font(.system(size:11))
-        Button("Fit / refresh pins",action:state.refreshAssemblyPins).buttonStyle(QuietButton())
+        }
+        Button("Fit / refresh pins",action:state.refreshAssemblyPins).buttonStyle(QuietButton()).animatedHelp(.action(.pins))
         if p.keysStale {Text(p.automaticPins ? "Joint changed · refresh pins to update guides":"Manual pin layout · checked on Preview").font(.system(size:10)).foregroundStyle(.orange)}
         if !p.warning.isEmpty {Text(p.warning).font(.system(size:10)).foregroundStyle(.orange)}
+        DisclosureGroup("Edit individual pins") {
         ForEach(p.keys.indices,id:\.self){i in
           HStack{Text("K\(i+1)").font(.system(size:10));ForEach(0..<3,id:\.self){axis in
             NumberEntry(label:["X","Y","Z"][axis],value:pinBinding(p,index:i,axis:axis),unit:"",compact:true)
           }}
         }
+        }.font(.system(size:11))
       }
     }
   }

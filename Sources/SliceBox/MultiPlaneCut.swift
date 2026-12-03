@@ -39,7 +39,11 @@ extension AppState {
     status="Plane \(activeCutPlane+1) added. Position it and choose its cut area."
   }
   func selectCutPlane(_ index: Int) {
-    guard !busy,cutPlanes.indices.contains(index),index != activeCutPlane else { return }
+    guard !busy,editingTool == .cut else{return}
+    if (cutPlanes.isEmpty && index==0) || (cutPlanes.indices.contains(index) && index==activeCutPlane) {
+      showTransformGizmo=false;modelResizeMode=false;tool = .select;return
+    }
+    guard cutPlanes.indices.contains(index) else{return}
     cutPlanes=cutPlanSnapshots;activeCutPlane=index;editingContextID=UUID()
     editOptions=cutPlanes[index].options;tool = .select;showTransformGizmo=false
   }

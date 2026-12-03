@@ -84,6 +84,7 @@ struct ModelViewport: NSViewRepresentable {
   var planeGizmoDrag: PlaneGizmoDrag?
   var assemblyGizmoDrag:AssemblyGizmoDrag?
   var cutterResizeDrag:CutterResizeDrag?
+  var modelResizeDrag:ModelResizeDrag?
   var guideRevision = -1
   var lastSeparationKey: PreviewLayoutKey?
   var lastPreviewMode = EditingPreviewMode.result
@@ -255,7 +256,7 @@ struct ModelViewport: NSViewRepresentable {
         previewGeometries = preview.meshes.enumerated().map { geometry($0.element,color:EditingVisuals.result($0.offset)) }
         previewGeometryID = s.editingPreviewID
       }
-      for (i,mesh) in preview.meshes.enumerated() {
+      for i in preview.meshes.indices {
         guard previewGeometries.indices.contains(i) else { continue }
         let node = SCNNode(geometry:previewGeometries[i]); node.name="editing-preview:\(i)"
         let offset = s.previewOffset(i); node.position=SCNVector3(offset.x,offset.y,offset.z)
@@ -263,7 +264,7 @@ struct ModelViewport: NSViewRepresentable {
         let inspected = s.selectedPreviewPart == nil || s.selectedPreviewPart == i
         node.geometry?.materials.forEach { $0.multiply.contents = NSColor(calibratedWhite:inspected ? 1 : 0.4,alpha:1) }
         root.addChildNode(node)
-        if s.selectedPreviewPart == i { outline(Bounds([mesh.bounds.min+offset,mesh.bounds.max+offset]),root:root,color:.white) }
+
       }
       return
     }
@@ -368,6 +369,7 @@ struct ModelViewport: NSViewRepresentable {
         return
       }
     }
+    if beginModelResize(event) {return}
     if beginCutterResize(event) {return}
     if beginAssemblyGizmoDrag(event) {return}
     if beginPlaneGizmoDrag(event) { return }
@@ -416,7 +418,11 @@ struct ModelViewport: NSViewRepresentable {
     }
     if let (id, _, p) = pick(event) {
       if s.selected != id {s.selectModel(id,extend:event.modifierFlags.contains(.command))}
-      if [.assembly,.shapeCut].contains(s.editingTool),s.tool == .select,let (_,face,_)=pick(event) {s.assemblySurfacePick(id:id,face:face,point:p)}
+      if s.tool == .select {
+        var selectedPart=false
+        if [.assembly,.shapeCut].contains(s.editingTool),let (_,face,_)=pick(event){selectedPart=s.selectAssemblySurfacePart(id:id,face:face,point:p)}
+        s.showTransformGizmo = !selectedPart
+      }
       if s.tool == .move {
         dragID = id
         dragPoint = p
@@ -438,6 +444,7 @@ struct ModelViewport: NSViewRepresentable {
   }
   override func mouseDragged(with event: NSEvent) {
     if cameraPanGesture || spacePressed {panCamera(dx:event.deltaX,dy:event.deltaY);return}
+    if modelResizeDrag != nil {continueModelResize(event);return}
     if cutterResizeDrag != nil {continueCutterResize(event);return}
     guard let s = state, !s.busy else { return }
     if leftShift(event.modifierFlags) {
@@ -481,7 +488,7 @@ struct ModelViewport: NSViewRepresentable {
     if s.tool == .select { super.mouseDragged(with: event) }
   }
   override func mouseUp(with event: NSEvent) {
-    if cameraPanGesture || cameraPointerGesture || suppressToolUntilMouseUp || gizmoDrag != nil || planeGizmoDrag != nil || assemblyGizmoDrag != nil || cutterResizeDrag != nil {
+    if cameraPanGesture || cameraPointerGesture || suppressToolUntilMouseUp || gizmoDrag != nil || planeGizmoDrag != nil || assemblyGizmoDrag != nil || cutterResizeDrag != nil || modelResizeDrag != nil {
       cancelToolGesture()
       cameraPointerGesture = false;cameraPanGesture=false
       suppressToolUntilMouseUp = false

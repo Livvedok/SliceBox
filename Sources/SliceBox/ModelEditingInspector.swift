@@ -22,6 +22,8 @@ struct ModelEditingInspector: View {
     Stepper("\(title): \(state.editOptions[keyPath:key])", value: value(key), in: range).font(
       .system(size: 11))
   }
+  @State private var choosingTool=true
+  @State private var showExplanation=false
   @State private var browsingGroup = EditingToolGroup.cut
   var body: some View {
     VStack(spacing: 0) {
@@ -29,19 +31,19 @@ struct ModelEditingInspector: View {
       Divider()
       ScrollView {
         VStack(alignment: .leading,spacing: 14) {
-          HStack(spacing: 10) {
-            Image(systemName: state.editingTool.icon).font(.system(size: 20)).foregroundStyle(Palette.mint)
-            VStack(alignment: .leading,spacing: 4) {
-              Text(state.editingTool.rawValue).font(.system(size: 18,weight: .semibold))
-              Text(state.model?.name ?? "No model selected").font(.system(size: 11)).foregroundStyle(Palette.muted).lineLimit(1)
-            }
+          HStack(spacing:10){
+            Image(systemName:state.editingTool.icon).font(.system(size:22)).foregroundStyle(Palette.mint)
+            Text(state.editingTool.friendlyName).font(.system(size:18,weight:.semibold)).animatedHelp(.tool(state.editingTool))
+            Spacer()
+            Button{showExplanation.toggle()}label:{Image(systemName:"questionmark.circle").font(.system(size:17))}.buttonStyle(.plain).foregroundStyle(Palette.muted).accessibilityLabel("Explain this tool")
+              .popover(isPresented:$showExplanation){AnimatedOperationCard(guide:.tool(state.editingTool))}
           }
-          Text(state.editingTool.hint).font(.system(size: 12)).foregroundStyle(Palette.muted).fixedSize(horizontal: false,vertical: true)
+          Text(OperationGuide.tool(state.editingTool).summary).font(.system(size:12)).foregroundStyle(Palette.muted).fixedSize(horizontal:false,vertical:true)
           if let readiness = state.editingReadiness {
             Label(readiness,systemImage: "info.circle").font(.system(size: 11)).foregroundStyle(.orange)
               .padding(11).frame(maxWidth: .infinity,alignment: .leading).background(Color.orange.opacity(0.08)).clipShape(RoundedRectangle(cornerRadius: 8))
           }
-          EditingSection(title: "Settings") {
+          EditingSection(title: "Make it yours") {
             Group {
               switch state.editingTool {
               case .shapeCut: ShapeCutControls()
@@ -62,7 +64,6 @@ struct ModelEditingInspector: View {
               }
             }.disabled(state.model == nil || state.busy)
           }
-          DisclosureGroup("Model transform") { ModelTransformControls() }.font(.system(size:12))
           EditingSection(title: "Output") {
             Toggle("Keep a copy of the original",isOn: Binding(get:{state.keepEditingOriginal},set:{state.setKeepEditingOriginal($0)})).font(.system(size: 12))
             if state.selectedModels.count > 1 {
@@ -75,36 +76,39 @@ struct ModelEditingInspector: View {
       Divider()
       actionBar.padding(16).background(Palette.panel)
     }.background(Palette.panel.opacity(0.7)).disabled(state.busy)
-      .onAppear { browsingGroup = state.editingTool.group }
-      .onChange(of: state.editingTool) { _, tool in browsingGroup = tool.group }
+      .onAppear { browsingGroup = state.editingTool.group;choosingTool=state.model==nil }
+      .onChange(of: state.editingTool) { _, tool in browsingGroup = tool.group;choosingTool=false;showExplanation=false }
   }
   var toolBrowser: some View {
     VStack(alignment: .leading,spacing: 12) {
       HStack {
-        Text("MODEL TOOLS").font(.system(size: 10,weight: .bold,design: .monospaced)).foregroundStyle(Palette.muted)
+        Text("CHOOSE A TOOL").font(.system(size: 10,weight: .bold,design: .monospaced)).foregroundStyle(Palette.muted)
         Spacer()
+        Button(choosingTool ? "Done":"Change tool"){withAnimation(.easeInOut(duration:0.18)){choosingTool.toggle()}}.buttonStyle(.plain).font(.system(size:11,weight:.medium)).foregroundStyle(Palette.mint)
         Button { state.chooseEditingTool(state.editingTool) } label: { Image(systemName: "arrow.counterclockwise") }
           .buttonStyle(.plain).help("Reset this tool").accessibilityLabel("Reset tool")
       }
+      if choosingTool {
       Picker("Tool category",selection: $browsingGroup) {
         ForEach(EditingToolGroup.allCases,id: \.self) { Text($0.rawValue).tag($0) }
       }.pickerStyle(.segmented).labelsHidden()
       LazyVGrid(columns: [GridItem(.flexible()),GridItem(.flexible())],spacing: 6) {
         ForEach(ModelEditTool.allCases.filter { $0.group == browsingGroup }) { tool in
           Button {
-            if state.editingTool != tool { state.chooseEditingTool(tool) }
+            if state.editingTool != tool { state.chooseEditingTool(tool) };choosingTool=false
           } label: {
-            HStack(spacing: 8) {
-              Image(systemName: tool.icon).frame(width: 18)
-              Text(tool.rawValue).lineLimit(1).minimumScaleFactor(0.8)
-              Spacer(minLength: 0)
-            }.font(.system(size: 11,weight: .medium)).padding(.horizontal,10).frame(height: 36)
-              .foregroundStyle(state.editingTool == tool ? Palette.mint : Palette.muted)
-              .background(state.editingTool == tool ? Palette.mint.opacity(0.12) : Palette.field.opacity(0.5))
-              .clipShape(RoundedRectangle(cornerRadius: 7))
-              .overlay(RoundedRectangle(cornerRadius: 7).stroke(state.editingTool == tool ? Palette.mint.opacity(0.4) : .clear))
-          }.buttonStyle(.plain).help(tool.hint)
+            VStack(alignment:.leading,spacing:6){
+              HStack{Image(systemName:tool.icon).font(.system(size:19,weight:.medium));Spacer();if state.editingTool==tool {Image(systemName:"checkmark.circle.fill").font(.system(size:11))}}
+              Text(tool.friendlyName).font(.system(size:11,weight:.semibold)).lineLimit(1).minimumScaleFactor(0.8)
+              Text(tool.shortCaption).font(.system(size:9)).foregroundStyle(Palette.muted).lineLimit(1)
+            }.padding(10).frame(maxWidth:.infinity,alignment:.leading).frame(height:77)
+              .foregroundStyle(state.editingTool==tool ? Palette.mint:Color.white.opacity(0.8))
+              .background(state.editingTool==tool ? Palette.mint.opacity(0.11):Palette.field.opacity(0.45))
+              .clipShape(RoundedRectangle(cornerRadius:9))
+              .overlay(RoundedRectangle(cornerRadius:9).stroke(state.editingTool==tool ? Palette.mint.opacity(0.45):.clear))
+          }.buttonStyle(.plain).animatedHelp(.tool(tool))
         }
+      }
       }
     }.disabled(state.busy)
   }
@@ -117,11 +121,11 @@ struct ModelEditingInspector: View {
       }
       HStack(spacing: 8) {
         Button { state.runEditing(apply: false) } label: {
-          Label(state.editingPreview == nil ? "Preview" : "Update",systemImage: "eye").frame(maxWidth: .infinity)
-        }.buttonStyle(QuietButton()).disabled(state.editingReadiness != nil || state.busy)
+          Label(state.editingPreview == nil ? "Preview result" : "Update preview",systemImage: "eye").frame(maxWidth: .infinity)
+        }.buttonStyle(QuietButton()).animatedHelp(.action(.preview)).disabled(state.editingReadiness != nil || state.busy)
         Button { state.runEditing(apply: true) } label: {
-          Label("Apply",systemImage: "checkmark").frame(maxWidth: .infinity)
-        }.buttonStyle(MintButton()).disabled(state.editingPreview == nil || state.busy)
+          Label("Apply changes",systemImage: "checkmark").frame(maxWidth: .infinity)
+        }.buttonStyle(MintButton()).animatedHelp(.action(.apply)).disabled(state.editingPreview == nil || state.busy)
       }
       if state.editingPreview != nil {
         Button("Discard preview",action: state.discardEditingPreview).buttonStyle(.plain).font(.system(size: 11)).foregroundStyle(Palette.muted)
@@ -248,24 +252,10 @@ struct ModelEditingInspector: View {
           if let region=state.selectedCutRegion {
             Label("Area \(region.index+1) selected · yellow outline only",systemImage:"checkmark.circle.fill").font(.system(size:10)).foregroundStyle(.yellow)
           }
-          Text("Pick the hand or torso's closed outline. Other contours remain joined. If parts share an outline, adjust the plane first.")
+          Text("Choose one outlined area. Neighboring areas stay connected. Move the plane if you need a different outline.")
             .font(.system(size:10)).foregroundStyle(Palette.muted)
         } else if let section=state.cutSection {
           Text("\(section.regions.count) cut area(s) · live teal outline").font(.system(size:10)).foregroundStyle(Palette.muted)
-        }
-        HStack(spacing: 6) {
-          ForEach(TransformGizmoMode.allCases,id: \.self) { mode in
-            Button {
-              state.planeGizmoMode = mode
-              state.setEditingInteraction(.select)
-            } label: {
-              Label(mode == .move ? "Move plane" : "Rotate plane",systemImage:mode == .move ? "move.3d" : "rotate.3d")
-                .font(.system(size: 11,weight: .medium)).frame(maxWidth: .infinity).padding(.vertical,8)
-                .foregroundStyle(state.planeGizmoMode == mode && !state.showTransformGizmo ? Palette.mint : Palette.muted)
-                .background(state.planeGizmoMode == mode && !state.showTransformGizmo ? Palette.mint.opacity(0.12) : Palette.field)
-                .clipShape(RoundedRectangle(cornerRadius: 6))
-            }.buttonStyle(.plain)
-          }
         }
         HStack(spacing: 5) {
           ForEach(0..<3) { axis in
@@ -354,7 +344,7 @@ struct ModelEditingInspector: View {
       choice("Keep", \.keepSide, ["Both", "Positive", "Negative"])
       Button("Flip cutting direction") { state.editOptions.normal = -state.editOptions.normal }
         .buttonStyle(QuietButton())
-      Toggle("Add key pins", isOn: value(\.connectors)).font(.system(size: 11))
+      Toggle("Add assembly pins", isOn: value(\.connectors)).font(.system(size: 11)).animatedHelp(.action(.pins))
         .onChange(of: state.editOptions.connectors) { _, enabled in
           if enabled && state.editOptions.keys.isEmpty { state.refreshConnectors() }
         }

@@ -4,9 +4,17 @@ The interface currently uses English labels. Russian instructions below retain t
 
 ## English
 
+### Graphical tools and viewport controls
+
+The top bar follows Add model → Cut & edit → Export. **Change tool** opens graphical cards grouped under Cut, Modify and Arrange. Hover any operation card or the selected tool title to see its animated before/after explanation; the **?** button opens it on click. These examples never modify your model and respect Reduce Motion.
+
+Select an object in the scene or in the viewport's object menu. The floating toolbar names the current target and offers Move, Rotate and Resize. A model selection controls the model; a cutter selection controls that cutter; a plane gets Move/Rotate. The sliders button opens exact values. White model grips resize uniformly around the center. Solid cutters retain proportional and independent-axis grips; their chain button switches Keep shape / Stretch axes.
+
+Selection bounding boxes, hover cages and redundant cutter mesh wires are removed. Resize grips are visible only in Resize. Functional cutting shapes and contours remain visible. Pin dimensions and individual key coordinates are under expandable sections.
+
 ### Import, select, and inspect
 
-Use **Import STL** for binary or ASCII STL files. Select a model in the list or viewport; Command-click extends model selection. Use the wheel/pinch to zoom, right-drag or Left Shift + left-drag to orbit, and F to frame the selection. Model handles and numeric fields control position/rotation. Camera movement remains available during editing.
+Use **Add model** for binary or ASCII STL files. Select a model in the list or viewport; Command-click extends model selection. Use the wheel/pinch to zoom, right-drag or Left Shift + left-drag to orbit, and F to frame the selection. Model handles and numeric fields control position/rotation. Camera movement remains available during editing.
 
 ### Move the camera pivot
 
@@ -38,7 +46,7 @@ Spacing applies within the plane. Across planes, actual socket collisions are ch
 
 ### Preview, apply, undo, and export
 
-**Preview** computes a result without replacing the original. **Compare** helps inspect before/after; **Separate** moves pieces apart for viewing. Select a piece to inspect its gap independently or separate all pieces. These positions are visual only: exported STLs retain assembly coordinates. Use F if the separated pieces leave the frame.
+**Preview** computes a result without replacing the original. **Compare** helps inspect before/after; **Apart** moves pieces apart for viewing. Select a piece to inspect its gap independently or separate all pieces. These positions are visual only: exported STLs retain assembly coordinates. Use F if the separated pieces leave the frame.
 
 **Apply** commits the validated result. One Undo restores the source for a multi-plane operation. Export the current, selected, or preview parts using **Export STLs**. Existing destination files are protected; use a different/empty folder when a filename already exists.
 
@@ -54,9 +62,17 @@ Save `.slicebox` to retain model geometry, transforms, painted regions and assem
 
 ## Русский
 
+### Графические инструменты и управление в сцене
+
+Верхняя строка показывает Add model → Cut & edit → Export. **Change tool** открывает карточки категорий Cut, Modify и Arrange. Наведите курсор на карточку операции или её текущее название, чтобы увидеть анимацию «до/после»; **?** открывает объяснение по щелчку. Примеры не меняют модель и учитывают системное уменьшение движения.
+
+Выберите объект в сцене или меню плавающей панели. Панель показывает цель и предлагает Move, Rotate, Resize. Выделение модели управляет моделью, выделение резака — резаком; плоскость можно перемещать и вращать. Значок ползунков открывает точные значения. Белые ручки модели изменяют размер пропорционально вокруг центра. Объёмные резаки сохраняют независимые оси; кнопка цепочки переключает Keep shape / Stretch axes.
+
+Рамки выделения, каркасы при наведении и лишние проволочные сетки резаков удалены. Ручки размера видны только в Resize. Рабочие фигуры и контуры разрезов остаются в сцене. Размеры штифтов и отдельные координаты доступны в раскрывающихся разделах.
+
 ### Импорт и осмотр
 
-Нажмите **Import STL** для бинарного или текстового STL. Выбирайте модель в списке или сцене; Command + щелчок добавляет модель к выделению. Колесо/жест трекпада меняет масштаб, правая кнопка с перетаскиванием или левый Shift + левая кнопка вращает камеру, F показывает выделенное целиком. Положение и поворот задаются манипуляторами и числовыми полями. Камера доступна и при редактировании.
+Нажмите **Add model** для бинарного или текстового STL. Выбирайте модель в списке или сцене; Command + щелчок добавляет модель к выделению. Колесо/жест трекпада меняет масштаб, правая кнопка с перетаскиванием или левый Shift + левая кнопка вращает камеру, F показывает выделенное целиком. Положение и поворот задаются манипуляторами и числовыми полями. Камера доступна и при редактировании.
 
 ### Перенос центра вращения камеры
 
@@ -64,7 +80,7 @@ Save `.slicebox` to retain model geometry, transforms, painted regions and assem
 
 ### Разрезы объёмными фигурами
 
-В разделе **Separate** выберите **Shape cut**, добавьте **Sphere**, **Box** или **Cylinder**. Сферу можно вытянуть в эллипсоид, куб — в прямоугольный бокс. Плоскости добавляются в тот же план. Выбирайте резак карточкой или щелчком по полупрозрачному объёму; остальные включённые резаки видны своими цветами.
+В разделе **Cut** выберите **Shape cut**, добавьте **Sphere**, **Box** или **Cylinder**. Сферу можно вытянуть в эллипсоид, куб — в прямоугольный бокс. Плоскости добавляются в тот же план. Выбирайте резак карточкой или щелчком по полупрозрачному объёму; остальные включённые резаки видны своими цветами.
 
 Включите **Move**, **Rotate** или **Resize**. Цветные ручки граней меняют локальные X/Y/Z, белые углы масштабируют все размеры. **Linked** сохраняет пропорции при перетаскивании грани и числовой правке; **Independent** меняет одну ось. Если во время уже начатого перетаскивания зажать Shift, размер изменяется пропорционально. Изменение происходит относительно центра резака. Числовые размеры показаны в мировых миллиметрах с учётом масштаба модели.
 
@@ -88,7 +104,7 @@ Save `.slicebox` to retain model geometry, transforms, painted regions and assem
 
 ### Предпросмотр, применение и экспорт
 
-**Preview** рассчитывает результат, сохраняя исходник. **Compare** показывает сравнение; **Separate** разносит детали для осмотра. Можно выбрать одну деталь и менять её разнос независимо либо разнести все. Положение меняется только на экране: экспорт сохраняет координаты сборки. Если детали вышли из кадра, нажмите F.
+**Preview** рассчитывает результат, сохраняя исходник. **Compare** показывает сравнение; **Apart** разносит детали для осмотра. Можно выбрать одну деталь и менять её разнос независимо либо разнести все. Положение меняется только на экране: экспорт сохраняет координаты сборки. Если детали вышли из кадра, нажмите F.
 
 **Apply** применяет проверенный результат. Одна отмена возвращает исходную модель после всей последовательности плоскостей. В **Export STLs** можно сохранить текущие, выделенные или предварительно рассчитанные детали. Существующие файлы не перезаписываются: при совпадении имени выберите другой/пустой каталог.
 

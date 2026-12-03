@@ -40,6 +40,7 @@ extension AppState {
   func applyGizmoTransform(_ transform: Transform, model id: UUID, context: UUID, start: Bool) -> Bool {
     guard !busy, selected == id, editingContextID == context,
       let i = project.models.firstIndex(where: { $0.id == id }),
+      transform.scale.isFinite,(0.001...1000).contains(transform.scale),
       [transform.position, transform.rotation].allSatisfy({ p in
         p.x.isFinite && p.y.isFinite && p.z.isFinite && simd_reduce_max(abs(p)) <= 100000
       }) else { return false }
@@ -66,15 +67,15 @@ extension ModelSceneView {
       }
       if !boxes.isEmpty { return Bounds(boxes.flatMap { [$0.min,$0.max] }).center }
     }
-    if s.editingTool == .cut,s.editOptions.cutScope == "One area",let area=s.selectedCutRegion { return area.interior }
-    if [.assembly,.shapeCut].contains(s.editingTool),let part=s.assemblyPart,let model=s.model {return model.transform.apply(part.center)}
+    if !s.showTransformGizmo,s.editingTool == .cut,s.editOptions.cutScope == "One area",let area=s.selectedCutRegion { return area.interior }
+    if !s.showTransformGizmo,[.assembly,.shapeCut].contains(s.editingTool),let part=s.assemblyPart,let model=s.model {return model.transform.apply(part.center)}
     let models=s.selectedModels.isEmpty ? s.project.models:s.selectedModels
     let boxes=models.map { displayedBounds[$0.id] ?? $0.mesh.transformedBounds($0.transform) }
     return boxes.isEmpty ? .zero:Bounds(boxes.flatMap { [$0.min,$0.max] }).center
   }
   func orbitPivot() -> V3 {geometryOrbitPivot()+cameraPanOffset}
   func updateOrbitPivot() {
-    let selection=(state?.selectedIDs.map(\.uuidString).sorted().joined(separator:",") ?? "")+"/\(state?.selectedPreviewPart ?? -1)/\(state?.assemblySelectedPart?.uuidString ?? "")"
+    let selection=(state?.selectedIDs.map(\.uuidString).sorted().joined(separator:",") ?? "")+"/\(state?.selectedPreviewPart ?? -1)/\(state?.assemblySelectedPart?.uuidString ?? "")/\(state?.showTransformGizmo ?? false)"
     if cameraPivotSelection != selection {cameraPanOffset = .zero;cameraPivotSelection=selection}
 
     let next=worldPoint(orbitPivot()),old=defaultCameraController.target
@@ -88,16 +89,16 @@ extension ModelSceneView {
     state?.paintStrokeActive = false
     state?.transformDragLabel = nil
     planeGizmoDrag = nil; cutOriginContext = nil
-    cutterResizeDrag=nil;assemblyGizmoDrag=nil;state?.assemblyLastPaintPoint=nil
+    modelResizeDrag=nil;cutterResizeDrag=nil;assemblyGizmoDrag=nil;state?.assemblyLastPaintPoint=nil
     editingDrag = nil; cutSketchStart = nil; editDragOrigin = nil; movingCutOrigin = false
     dragID = nil; dragPoint = nil; firstDrag = true; gizmoDrag = nil
     painted = []
   }
   override func flagsChanged(with event: NSEvent) {
-    if cutterResizeDrag != nil {super.flagsChanged(with:event);return}
+    if cutterResizeDrag != nil || modelResizeDrag != nil {super.flagsChanged(with:event);return}
     if leftShift(event.modifierFlags) {
       // Do not resume a half-completed sketch/paint/model drag when Shift is released.
-      if cutterResizeDrag != nil || assemblyGizmoDrag != nil || planeGizmoDrag != nil || editingDrag != nil || cutSketchStart != nil || gizmoDrag != nil || dragID != nil || state?.paintStrokeActive == true {
+      if modelResizeDrag != nil || cutterResizeDrag != nil || assemblyGizmoDrag != nil || planeGizmoDrag != nil || editingDrag != nil || cutSketchStart != nil || gizmoDrag != nil || dragID != nil || state?.paintStrokeActive == true {
         suppressToolUntilMouseUp = true
       }
       cancelToolGesture()
@@ -215,6 +216,7 @@ extension ModelSceneView {
   override func rightMouseUp(with event: NSEvent) { cameraPointerGesture=false }
   func rebuildTransformGizmo(_ root: SCNNode, _ state: AppState) {
     guard !state.busy, state.showTransformGizmo, [.select,.move].contains(state.tool), state.editingPreview == nil, let model = state.model else { return }
+    if state.modelResizeMode {drawModelResize(root,state,model:model);return}
     let pivot = model.transform.apply(modelGeometryCache[model.id]?.bounds.center ?? model.mesh.bounds.center)
     drawAxisGizmo(root,pivot:pivot,mode:state.gizmoMode,prefix:"gizmo",model:model.id,context:state.editingContextID,active:gizmoDrag?.axis)
   }
@@ -259,7 +261,7 @@ extension ModelSceneView {
     }
   }
   func beginGizmoDrag(_ event: NSEvent) -> Bool {
-    guard let state, !state.busy,state.showTransformGizmo,[.select,.move].contains(state.tool),state.editingPreview == nil, let model = state.model else { return false }
+    guard let state, !state.busy,!state.modelResizeMode,state.showTransformGizmo,[.select,.move].contains(state.tool),state.editingPreview == nil, let model = state.model else { return false }
     let hits = hitTest(convert(event.locationInWindow,from:nil), options: [.searchMode:SCNHitTestSearchMode.all.rawValue])
     for hit in hits {
       let fields = (hit.node.name ?? "").split(separator: ":")

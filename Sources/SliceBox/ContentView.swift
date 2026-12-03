@@ -20,7 +20,9 @@ struct ContentView: View {
           Text("MODEL EDITOR").font(.system(size:9,weight:.medium,design:.monospaced)).foregroundStyle(Palette.muted)
         }
         Spacer()
-        Button(action:state.importSTL) { Label("Import STL",systemImage:"plus") }.buttonStyle(QuietButton())
+        ViewThatFits(in:.horizontal){EditingWorkflowSteps();Color.clear.frame(width:0,height:0)}.frame(maxWidth:360).layoutPriority(-1)
+        Spacer()
+        Button(action:state.importSTL) { Label("Add model",systemImage:"plus") }.buttonStyle(QuietButton()).animatedHelp(.action(.importModel))
         Menu {
           Button("All models · separate STL files…") { state.exportParts() }
           Button("Selected models · separate STL files…") { state.exportParts(selectedOnly:true) }.disabled(state.selectedModels.isEmpty)
@@ -28,15 +30,15 @@ struct ContentView: View {
           Divider()
           Button("Selected models · one combined STL…",action:state.exportSelectedSTL).disabled(state.selectedModels.isEmpty)
         } label: { Label("Export STLs",systemImage:"square.and.arrow.up") }.menuStyle(.borderlessButton).fixedSize().padding(10).background(Palette.mint.opacity(0.16)).clipShape(RoundedRectangle(cornerRadius:7))
-          .disabled(state.busy || state.project.models.isEmpty)
+          .disabled(state.busy || state.project.models.isEmpty).animatedHelp(.action(.export))
       }.padding(.horizontal,20).frame(height:74)
       Divider()
       HStack(spacing:0) {
-        library.frame(width:220)
+        library.frame(width:200)
         Divider()
         workspace
         Divider()
-        ModelEditingInspector().frame(width:350)
+        ModelEditingInspector().frame(width:340)
       }
       Divider()
       HStack {
@@ -97,20 +99,20 @@ struct ContentView: View {
     ZStack(alignment:.topLeading) {
       ModelViewport(state:state)
       VStack {
-        EditingViewportToolbar()
+        if !state.project.models.isEmpty {EditingViewportToolbar()}
         Spacer()
         if state.project.models.isEmpty {
           VStack(spacing:15) {
             Image(systemName:"scissors").font(.system(size:36,weight:.light)).foregroundStyle(Palette.mint)
             Text("Make the parts you need.").font(.system(size:25,weight:.light))
             Text("Import a model, edit its geometry and export STL parts.").font(.system(size:12)).foregroundStyle(Palette.muted)
-            Button(action:state.importSTL) { Label("Import STL",systemImage:"plus") }.buttonStyle(MintButton())
+            Button(action:state.importSTL) { Label("Add model",systemImage:"plus") }.buttonStyle(MintButton())
             Button("Try a sample model",action:state.loadDemo).buttonStyle(.plain).font(.system(size:11)).foregroundStyle(Palette.muted)
           }.padding(30).background(Palette.background.opacity(0.94)).clipShape(RoundedRectangle(cornerRadius:12))
           Spacer()
         }
-        HStack { Text("10 mm reference grid");Spacer();Text("Wheel: zoom · Right-drag: orbit\nSpace + two-finger / Middle-drag: pan · F: focus").multilineTextAlignment(.trailing) }
-          .font(.system(size:10)).foregroundStyle(Palette.muted).padding(18).allowsHitTesting(false)
+        HStack { Text("10 mm grid");Spacer();Label("Orbit",systemImage:"cursorarrow.motionlines").animatedHelp(.action(.orbit));Text("·");Label("Pan & zoom",systemImage:"hand.draw").animatedHelp(.action(.pan)) }
+          .font(.system(size:10)).foregroundStyle(Palette.muted).padding(18)
       }
       VStack { Spacer();HStack { EditingPreviewControls();Spacer() }.padding(.leading,16).padding(.bottom,64) }
       if let label=state.transformDragLabel { Text(label).font(.system(size:12,weight:.semibold,design:.monospaced)).padding(10).background(Palette.panel).clipShape(Capsule()).padding(.top,70).padding(.leading,20).allowsHitTesting(false) }
@@ -124,11 +126,26 @@ struct ContentView: View {
     }
   }
 }
+struct EditingWorkflowSteps:View {
+  @EnvironmentObject var state:AppState
+  var body:some View {
+    HStack(spacing:9){
+      step("Add model",number:1,icon:state.project.models.isEmpty ? "1.circle":"checkmark.circle.fill",active:state.project.models.isEmpty)
+      Image(systemName:"chevron.right").font(.system(size:8)).foregroundStyle(Palette.muted)
+      step("Cut & edit",number:2,icon:"2.circle",active:!state.project.models.isEmpty)
+      Image(systemName:"chevron.right").font(.system(size:8)).foregroundStyle(Palette.muted)
+      step("Export",number:3,icon:"3.circle",active:false)
+    }
+  }
+  func step(_ title:String,number:Int,icon:String,active:Bool)->some View {
+    HStack(spacing:5){Image(systemName:icon);Text(title)}.font(.system(size:10,weight:active ? .semibold:.regular)).foregroundStyle(active ? Palette.mint:Palette.muted).fixedSize()
+  }
+}
 struct AboutSheet: View {
   @Environment(\.dismiss) private var dismiss
   var body: some View {
     VStack(spacing:16) {
-      Text("SliceBox 0.10.0").font(.title)
+      Text("SliceBox 0.11.0").font(.title)
       Text("Local model editing, cutting and STL export.")
       Text("AGPL-3.0-or-later · Manifold / Clipper2\nSource and licenses are included in the app.").font(.caption).foregroundStyle(Palette.muted).multilineTextAlignment(.center)
       Button("Done") {dismiss()}.buttonStyle(MintButton())

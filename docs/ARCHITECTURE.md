@@ -15,6 +15,7 @@ SliceBox is a native macOS application, not a Godot, Electron, or web project. `
 | Documents | `ModelDocument.swift`, `AppState.swift` | Models, project schema, selection, import/save, history |
 | Edit execution | `EditingState.swift`, `ModelEditing.swift` | Capture requests, run geometry, validate current context, preview/commit |
 | Viewport | `Viewport.swift`, `ViewportInteraction.swift`, `ViewportEditingUX.swift` | Scene display, camera, picking, gestures and guides |
+| Beginner UI and help | `ViewportObjectControls.swift`, `ModelResizeViewport.swift`, `OperationGuidance.swift`, `OperationIllustration.swift` | Contextual model/cutter/plane controls, uniform model grips, per-operation animated hover guidance |
 | Controls | `ModelEditingInspector.swift`, `ModelTransformControls.swift`, `EditingUX.swift` | Tool settings, bindings and editing UX |
 | Mesh primitives and queries | `Geometry.swift`, `MeshAudit.swift` | Triangles, transforms, bounds, BVH, STL and topology audits |
 | Local plane cuts | `PlaneSection.swift`, `LocalPlaneCut.swift`, `CutContourState.swift`, `CutContourViewport.swift` | Closed contour extraction, scope matching, protected areas and highlights |
@@ -25,6 +26,14 @@ SliceBox is a native macOS application, not a Godot, Electron, or web project. `
 | Repair | `MeshRepair*.swift` | Analysis, bounded topology fixes and solid rebuilding |
 | Assembly | `Assembly*.swift` | Detection proposals, fitted boxes, seam refinement, shape/paint cuts and joinery |
 | Display caches | `ModelDisplayCache.swift` | Cached presentation of model geometry |
+
+## Beginner interface and guidance
+
+`ViewportObjectTarget` derives the active model/plane/cutter selection. `selectViewportObject` and `selectViewportMode` route Move/Rotate/Resize to that object; do not assume every Move button targets the source model. Model resize is a positive uniform transform around the cached model center, with one checkpoint per drag and stale context guards. Cutters retain independent local-axis resizing. Numeric values are available in a viewport popover.
+
+The side panel uses a collapsible graphical tool chooser and progressive disclosure for exact/pin settings. Preview labels are Together, Compare and Apart; the internal enum cases are unchanged. Redundant model/hover/preview selection boxes and resize cages are not drawn. Detector fit guides are optional and off by default.
+
+`OperationGuide` provides operation-specific purpose/instructions and diagram kinds. `AnimatedOperationCard` uses lightweight Canvas illustrations and a visible-only TimelineView. Hover reveal/dismiss tasks are canceled on exit/disappearance; moving into the card keeps it open. Reduce Motion shows a still frame. Illustrations never call mesh operations or mutate AppState.
 
 ## Document and coordinate model
 

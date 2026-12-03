@@ -3,8 +3,8 @@ import AppKit
 import SwiftUI
 import simd
 
-enum EditingToolGroup: String, CaseIterable { case cut = "Separate", shape = "Shape", arrange = "Arrange" }
-enum EditingPreviewMode: String, CaseIterable { case result = "Result", compare = "Compare", separated = "Separate" }
+enum EditingToolGroup: String, CaseIterable { case cut = "Cut", shape = "Modify", arrange = "Arrange" }
+enum EditingPreviewMode: String, CaseIterable { case result = "Together", compare = "Compare", separated = "Apart" }
 enum EditingVisuals {
   static let colors: [NSColor] = [.systemGray,.systemTeal,.systemOrange,.systemPurple,.systemBlue,.systemPink,.systemYellow,.systemGreen,.systemIndigo,.systemRed]
   static func part(_ index: Int) -> NSColor { colors[((index % colors.count)+colors.count)%colors.count] }
@@ -12,6 +12,40 @@ enum EditingVisuals {
   static let axis: [Color] = [.red,.green,.blue]
 }
 extension ModelEditTool {
+  var friendlyName:String {
+    switch self {
+    case .assembly:return "Find parts"
+    case .freeCut:return "Draw a cut"
+    case .part:return "Split by color"
+    case .split:return "Loose pieces"
+    case .boolean:return "Merge / subtract"
+    case .combine:return "Fuse models"
+    case .fill:return "Fill cavities"
+    case .copy:return "Copies"
+    case .label:return "Text & marks"
+    default:return rawValue
+    }
+  }
+  var shortCaption:String {
+    switch self {
+    case .cut:return "A straight seam"
+    case .shapeCut:return "Cut with a shape"
+    case .freeCut:return "Draw the boundary"
+    case .part:return "Paint your parts"
+    case .assembly:return "Suggest a cut plan"
+    case .split:return "Separate loose solids"
+    case .repair:return "Close gaps & cracks"
+    case .hollow:return "Save inner material"
+    case .drill:return "Make a round hole"
+    case .label:return "Add a personal mark"
+    case .boolean:return "Join, remove, overlap"
+    case .fill:return "Make the inside solid"
+    case .copy:return "Repeat the model"
+    case .mirror:return "Flip to the other side"
+    case .combine:return "Make one solid"
+    case .align:return "Line up the models"
+    }
+  }
   var group: EditingToolGroup {
     switch self {
     case .cut,.freeCut,.split,.part,.assembly,.shapeCut: return .cut
@@ -119,6 +153,7 @@ extension AppState {
     guard !busy, editingPreview == nil else { return }
     tool = action
     showTransformGizmo = gizmo != nil
+    modelResizeMode=false
     if let gizmo { gizmoMode = gizmo }
   }
   func previewOffset(_ index: Int) -> V3 {
@@ -139,39 +174,8 @@ struct EditingSection<Content: View>: View {
   }
 }
 
-struct EditingViewportToolbar: View {
-  @EnvironmentObject var state: AppState
-  var body: some View {
-    HStack(spacing: 5) {
-      mode("Select", "cursorarrow", active: state.tool == .select && !state.showTransformGizmo) { state.setEditingInteraction(.select) }
-      mode("Move", "move.3d", active: state.showTransformGizmo && state.gizmoMode == .move) { state.setEditingInteraction(.select,gizmo: .move) }
-      mode("Rotate", "rotate.3d", active: state.showTransformGizmo && state.gizmoMode == .rotate) { state.setEditingInteraction(.select,gizmo: .rotate) }
-      if state.editingTool == .cut,state.editOptions.cutScope == "One area" {
-        Divider().frame(height:22)
-        mode("Pick area","cursorarrow.click",active:state.tool == .editCutRegion) { state.setEditingInteraction(.editCutRegion) }
-      } else if let action = state.editingTool.interaction {
-        Divider().frame(height: 22)
-        mode(state.editingTool.interactionTitle, state.editingTool.icon, active: state.tool == action) { state.setEditingInteraction(action) }
-      }
-      Spacer(minLength: 4)
-      Button { state.focusSelectionRevision += 1 } label: { Image(systemName: "viewfinder").frame(width: 28,height: 30) }
-        .buttonStyle(.plain).help("Focus selection (F)").accessibilityLabel("Focus selection")
-      Menu {
-        ForEach(CameraPreset.allCases,id: \.self) { preset in
-          Button(preset.rawValue) { state.camera = preset; state.cameraRevision += 1 }
-        }
-        Button("Reset view") { state.cameraRevision += 1 }
-      } label: { Image(systemName: "cube").frame(width: 24,height: 30) }.menuStyle(.borderlessButton).frame(width: 35).help("View direction")
-    }.padding(7).background(Palette.panel.opacity(0.97)).clipShape(RoundedRectangle(cornerRadius: 10))
-      .disabled(state.busy).padding(14)
-  }
-  func mode(_ title: String,_ icon: String,active: Bool,action: @escaping () -> Void) -> some View {
-    Button(action: action) {
-      Label(title,systemImage: icon).font(.system(size: 11,weight: .medium)).padding(.horizontal,9).frame(height: 30)
-        .foregroundStyle(active ? Palette.mint : Palette.muted)
-        .background(active ? Palette.mint.opacity(0.13) : .clear).clipShape(RoundedRectangle(cornerRadius: 6))
-    }.buttonStyle(.plain).disabled(state.editingPreview != nil).accessibilityLabel(title)
-  }
+struct EditingViewportToolbar:View {
+  var body:some View {ViewportObjectToolbar()}
 }
 
 struct EditingPreviewControls: View {

@@ -57,7 +57,7 @@ enum CameraPreset: String, CaseIterable {
   @Published var assemblySelectedPart:UUID? {didSet{sceneRevision+=1;updateAssemblySection()}}
   @Published var assemblyBrushErase=false
   @Published var assemblyDetectionOptions=AssemblyDetectionOptions()
-  @Published var assemblyShowDetectionBoxes=true {didSet{editingGuideRevision+=1}}
+  @Published var assemblyShowDetectionBoxes=false {didSet{editingGuideRevision+=1}}
   @Published var assemblySection:PlaneSection? {didSet{editingGuideRevision+=1}}
   var assemblySectionTask:Task<Void,Never>?
   var assemblySectionFlag=CancellationFlag()
@@ -92,6 +92,7 @@ enum CameraPreset: String, CaseIterable {
   @Published var previewManualGaps = [Int:Double]() { didSet { editingGuideRevision += 1 } }
   @Published var previewSeparationTarget = PreviewSeparationTarget.all { didSet { editingGuideRevision += 1 } }
   @Published var previewSeparationAxis = PreviewSeparationAxis.automatic { didSet { editingGuideRevision += 1 } }
+  @Published var modelResizeMode=false {didSet{editingGuideRevision+=1}}
   @Published var cutterResizeMode=false {didSet{editingGuideRevision+=1}}
   @Published var cutterKeepProportions=true
   @Published var planeGizmoMode = TransformGizmoMode.move { didSet { editingGuideRevision += 1 } }
