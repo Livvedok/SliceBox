@@ -10,6 +10,12 @@ SliceBox помогает разделить STL-модель на неболь�
 
 ![Редактор моделей SliceBox](docs/images/slicebox-editor.png)
 
+## Скачать приложение
+
+[**Скачать SliceBox 0.9.2 для macOS**](https://github.com/Livvedok/SliceBox/releases/download/v0.9.2/SliceBox-0.9.2-macOS-universal.zip) · [Описание выпуска и SHA-256](https://github.com/Livvedok/SliceBox/releases/latest)
+
+Распакуйте архив, перенесите `SliceBox.app` в «Программы» и откройте. Одна сборка поддерживает Apple Silicon и Intel на macOS 14+. Компиляция и дополнительные настройки окружения не нужны. Подпись — ad-hoc, без нотариализации Apple; macOS может потребовать явного разрешения первого запуска в настройках конфиденциальности и безопасности.
+
 ## Требования
 
 - macOS 14 или новее, Apple Silicon или Intel.
